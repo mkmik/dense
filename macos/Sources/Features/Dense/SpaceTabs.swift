@@ -107,6 +107,7 @@ final class SpaceTabs: ObservableObject {
     private var restore: AnyCancellable?
     private var denChanges: AnyCancellable?
     private var surfaceChanges: AnyCancellable?
+    private var spaceChanges: AnyCancellable?
 
     /// When a key was last pressed in this window.
     private var lastKey = Date.distantPast
@@ -152,6 +153,20 @@ final class SpaceTabs: ObservableObject {
                   self.combo(of: surface).contains(where: { self.trees[$0.id] == nil && store.den(of: $0)?.running == true })
             else { return }
             self.show(surface)
+        }
+
+        // The selected Space was deleted or archived, by another client (dowt, say): move to
+        // the Space shown before it, rather than leave the window blank. Not while the saved
+        // Space is still being waited for (`restore`).
+        spaceChanges = store.$spaces.receive(on: DispatchQueue.main).sink { [weak self] spaces in
+            guard let self, self.restore == nil, let id = self.selected,
+                  spaces[id] == nil || spaces[id]?.spec.archived == true else { return }
+            if let next = self.previousSpace(excluding: [id]) {
+                self.select(next)
+            } else {
+                self.selected = nil
+                self.show(nil)
+            }
         }
 
         // A combo glued or unglued, from this window or elsewhere, changes what is shown. A
@@ -300,6 +315,16 @@ final class SpaceTabs: ObservableObject {
     /// Whether two tabs are the same stop: the same tab, or the two tabs of a combo.
     private func sameStop(_ a: String, _ b: String?) -> Bool {
         a == b || SpaceStore.shared.surfaces[a].map(combo(of:))?.contains { $0.id == b } == true
+    }
+
+    /// The Space shown most recently in this window, of those not in `ids` nor archived;
+    /// failing that, the first in the sidebar.
+    func previousSpace(excluding ids: Set<String>) -> Space? {
+        let store = SpaceStore.shared
+        let live = store.spaces.values.filter { !ids.contains($0.id) && $0.spec.archived != true }
+        let liveIDs = Set(live.map(\.id))
+        if let id = recentSpaces.last(where: liveIDs.contains) { return store.spaces[id] }
+        return Space.rows(live).first?.space
     }
 
     func select(_ space: Space) {
@@ -947,8 +972,8 @@ final class SpaceTabs: ObservableObject {
             // shown as the next while they go.
             if let selected = self.selected, ids.contains(selected) {
                 self.active = nil
-                if let next = Space.rows(store.spaces.values.filter { !ids.contains($0.id) && $0.spec.archived != true }).first {
-                    self.select(next.space)
+                if let next = self.previousSpace(excluding: ids) {
+                    self.select(next)
                 } else {
                     self.selected = nil
                     self.show(nil)
