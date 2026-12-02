@@ -88,10 +88,10 @@ enum DenseCatalog {
     }
 }
 
-/// Opens links from the basic catalog's openUrl in the default browser.
+/// Opens links from the basic catalog's openUrl as terminal links open: see SpaceTabs.openWeb.
 final class A2UIURLOpener: OpenURLHandler {
     func open(_ url: URL) {
-        DispatchQueue.main.async { NSWorkspace.shared.open(url) }
+        DispatchQueue.main.async { SpaceTabs.openWeb(url) }
     }
 }
 

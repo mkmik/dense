@@ -628,6 +628,14 @@ final class SpaceTabs: ObservableObject {
         return true
     }
 
+    /// Opens a URL in a browser tab of the key window when `openLinksKey` asks for it and it
+    /// is a web link, else with its default application.
+    static func openWeb(_ url: URL) {
+        if let tabs = (NSApp.keyWindow?.windowController as? TerminalController)?.spaceTabs,
+           tabs.openLink(url) { return }
+        NSWorkspace.shared.open(url)
+    }
+
     /// Whether a file link is something a browser tab can show: a page, a picture or a PDF.
     /// Text, folders and other files still open with their default application.
     private static func showsInPage(_ url: URL) -> Bool {
