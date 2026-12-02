@@ -1,4 +1,5 @@
 import AppKit
+import GhosttyKit
 import SwiftUI
 import WebKit
 
@@ -203,6 +204,31 @@ final class PageView: WKWebView {
     }
 
     @objc private func changePage() { page?.change?() }
+
+    /// With the page focused, the terminal's shortcuts (⌘T, ⌘D…) don't apply: only ⌘1–⌘9
+    /// to go to a tab, ⌘K to open a Space, ⌘W to close the tab, and the Mac's own editing and
+    /// app keys. Other ⌘ keys
+    /// go to the page alone.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self,
+              event.modifierFlags.intersection(.deviceIndependentFlagsMask).contains(.command)
+        else { return super.performKeyEquivalent(with: event) }
+        let mods = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+        let controller = window?.windowController as? TerminalController
+        if mods == .command, let n = Int32(key), (1...9).contains(n) {
+            _ = controller?.spaceTabs.gotoTab(ghostty_action_goto_tab_e(rawValue: n))
+            return true
+        }
+        if mods == .command, key == "k" {
+            controller?.openSpace(nil)
+            return true
+        }
+        // WebKit gives the page the key first, and hands it back here if the page passes.
+        if super.performKeyEquivalent(with: event) { return true }
+        // ponytail: fixed list of Mac keys; read the menu item's action if more are wanted.
+        return !["c", "v", "x", "a", "z", "q", "h", "m", "w"].contains(key)
+    }
 }
 
 /// A web tab in the window: its page, under a toolbar if it is a browser.
