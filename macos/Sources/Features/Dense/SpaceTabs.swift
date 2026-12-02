@@ -44,7 +44,7 @@ final class SpaceTabs: ObservableObject {
     // ponytail: read when a tab is shown, so a font change shows there on the next switch.
     @Published private(set) var font: NSFont?
 
-    private weak var controller: TerminalController?
+    private(set) weak var controller: TerminalController?
 
     /// Each tab's terminal tree, by Surface id. dense makes no splits inside a tab, so each
     /// is one terminal.
@@ -494,6 +494,9 @@ final class SpaceTabs: ObservableObject {
 
     /// Whether the tab in front shows a page (web or ui) rather than a terminal.
     var activeIsPage: Bool { active.map { pages[$0] != nil } ?? false }
+
+    /// Gives the focus back to the page in front, if a page is in front.
+    func focusPage() { active.flatMap { pages[$0] }?.focus() }
 
     /// Called when the tab in front is to close: the user closed it (File > Close Tab). If
     /// there is a tab in front this returns true, and otherwise false, so the window closes

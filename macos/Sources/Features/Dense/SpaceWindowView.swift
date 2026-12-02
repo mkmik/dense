@@ -105,18 +105,25 @@ struct SpaceWindowView<Terminal: View>: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    if tabs.panes.count == 2 {
-                        SplitView(.horizontal, .init(get: { CGFloat(tabs.split) }, set: {
-                            tabs.split = Double($0)
-                            tabs.dragged(to: Double($0))
-                        }), dividerColor: ghostty.config.splitDividerColor,
-                                  left: { pane(tabs.panes[0]) }, right: { pane(tabs.panes[1]) },
-                                  onEqualize: {
-                            tabs.split = 0.5
-                            tabs.dragged(to: 0.5)
-                        })
-                    } else {
-                        ForEach(Array(tabs.panes.enumerated()), id: \.offset) { _, page in pane(page) }
+                    ZStack {
+                        if tabs.panes.count == 2 {
+                            SplitView(.horizontal, .init(get: { CGFloat(tabs.split) }, set: {
+                                tabs.split = Double($0)
+                                tabs.dragged(to: Double($0))
+                            }), dividerColor: ghostty.config.splitDividerColor,
+                                      left: { pane(tabs.panes[0]) }, right: { pane(tabs.panes[1]) },
+                                      onEqualize: {
+                                tabs.split = 0.5
+                                tabs.dragged(to: 0.5)
+                            })
+                        } else {
+                            ForEach(Array(tabs.panes.enumerated()), id: \.offset) { _, page in pane(page) }
+                        }
+                        // With no terminal shown, the terminal's command palette (⌘K) isn't
+                        // either, so show it over the pages.
+                        if !tabs.panes.contains(where: { $0 == nil }), let controller = tabs.controller {
+                            PagePalette(controller: controller, tabs: tabs, ghostty: ghostty)
+                        }
                     }
                 }
             }
@@ -395,5 +402,23 @@ private struct TabFrames: PreferenceKey {
 
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
         value.merge(nextValue()) { $1 }
+    }
+}
+
+/// The command palette over a window that shows only pages, where the terminal that
+/// normally draws it isn't shown.
+private struct PagePalette: View {
+    @ObservedObject var controller: TerminalController
+    let tabs: SpaceTabs
+    @ObservedObject var ghostty: Ghostty.App
+
+    var body: some View {
+        TerminalCommandPaletteView(
+            surfaceView: nil,
+            tabs: tabs,
+            isPresented: $controller.commandPaletteIsShowing,
+            mode: controller.commandPaletteMode,
+            ghosttyConfig: ghostty.config,
+            updateViewModel: (NSApp.delegate as? AppDelegate)?.updateViewModel) { _ in }
     }
 }
