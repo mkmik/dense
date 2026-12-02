@@ -23,8 +23,12 @@ enum CommandPaletteMode {
 }
 
 struct TerminalCommandPaletteView: View {
-    /// The surface that this command palette represents.
-    let surfaceView: Ghostty.SurfaceView
+    /// The surface that this command palette represents. dense: nil over a page, then
+    /// `tabs` says which window it is in.
+    let surfaceView: Ghostty.SurfaceView?
+
+    /// dense: the window's tabs, when there is no surface to find them from.
+    var tabs: SpaceTabs? = nil
 
     /// Set this to true to show the view, this will be set to false if any actions
     /// result in the view disappearing.
@@ -49,8 +53,10 @@ struct TerminalCommandPaletteView: View {
                     VStack {
                         Spacer().frame(height: geometry.size.height * 0.05)
 
-                        ResponderChainInjector(responder: surfaceView)
-                            .frame(width: 0, height: 0)
+                        if let surfaceView {
+                            ResponderChainInjector(responder: surfaceView)
+                                .frame(width: 0, height: 0)
+                        }
 
                         CommandPaletteView(
                             isPresented: $isPresented,
@@ -75,7 +81,11 @@ struct TerminalCommandPaletteView: View {
                 // Has to be on queue because onChange happens on a user-interactive
                 // thread and Xcode is mad about this call on that.
                 DispatchQueue.main.async {
-                    surfaceView.window?.makeFirstResponder(surfaceView)
+                    if let surfaceView {
+                        surfaceView.window?.makeFirstResponder(surfaceView)
+                    } else {
+                        tabs?.focusPage()
+                    }
                 }
             }
         }
@@ -170,18 +180,23 @@ struct TerminalCommandPaletteView: View {
 
     /// dense's Space and tab commands, for the window this palette is in.
     private var denseOptions: [CommandOption] {
-        (surfaceView.window?.windowController as? TerminalController)?.spaceTabs.paletteOptions ?? []
+        spaceTabs?.paletteOptions ?? []
+    }
+
+    /// The window's tabs.
+    private var spaceTabs: SpaceTabs? {
+        tabs ?? (surfaceView?.window?.windowController as? TerminalController)?.spaceTabs
     }
 
     /// Every Space, drawn as in the sidebar, for Open Space.
     private var spaceOptions: [CommandOption] {
-        guard let tabs = (surfaceView.window?.windowController as? TerminalController)?.spaceTabs else { return [] }
+        guard let tabs = spaceTabs else { return [] }
         return tabs.openOptions(look: TerminalLook(config: ghosttyConfig, font: tabs.font))
     }
 
     /// Every Space, to pick the one a new Space goes under.
     private var parentOptions: [CommandOption] {
-        guard let tabs = (surfaceView.window?.windowController as? TerminalController)?.spaceTabs else { return [] }
+        guard let tabs = spaceTabs else { return [] }
         return tabs.parentOptions(look: TerminalLook(config: ghosttyConfig, font: tabs.font))
     }
 
