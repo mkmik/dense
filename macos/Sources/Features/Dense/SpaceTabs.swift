@@ -392,6 +392,7 @@ final class SpaceTabs: ObservableObject {
         if let page = pages[surface.id] {
             page.focus()
         } else if let view = trees[surface.id]?.root?.leftmostLeaf() {
+            pageAwaitingFocus = nil
             DispatchQueue.main.async { Ghostty.moveFocus(to: view, from: old) }
             if let surface = view.surface, let raw = ghostty_surface_quicklook_font(surface) {
                 // A copy of the CTFont, which is ours to release.

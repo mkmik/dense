@@ -10,17 +10,16 @@ protocol TabPage: AnyObject {
     var root: NSView { get }
 }
 
+/// The page view that should have the focus but is not in the window yet: SwiftUI puts a
+/// page in the window a moment after its tab is shown, and `PageHost` gives it the focus then.
+weak var pageAwaitingFocus: NSView?
+
 extension TabPage {
-    /// Moves the focus to the view, now or once it is in a window.
+    /// Moves the focus to the view, now and again once SwiftUI has put it in the window. A
+    /// view that is moved to another box loses the focus, so it is not enough to try once.
     func focus() {
-        if let window = root.window {
-            window.makeFirstResponder(root)
-        } else {
-            DispatchQueue.main.async { [weak self] in
-                guard let root = self?.root else { return }
-                root.window?.makeFirstResponder(root)
-            }
-        }
+        pageAwaitingFocus = root
+        root.window?.makeFirstResponder(root)
     }
 }
 
@@ -277,7 +276,7 @@ struct WebPane: View {
 struct PageHost: NSViewRepresentable {
     let view: NSView
 
-    func makeNSView(context: Context) -> NSView { NSView() }
+    func makeNSView(context: Context) -> NSView { Box() }
 
     func updateNSView(_ box: NSView, context: Context) {
         guard view.superview !== box else { return }
@@ -285,5 +284,19 @@ struct PageHost: NSViewRepresentable {
         view.frame = box.bounds
         view.autoresizingMask = [.width, .height]
         box.addSubview(view)
+        (box as? Box)?.takeFocus()
+    }
+
+    /// Gives the focus to its page if the page asked for it before it was in the window.
+    final class Box: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            takeFocus()
+        }
+
+        func takeFocus() {
+            guard let view = pageAwaitingFocus, view.superview === self, let window else { return }
+            if window.makeFirstResponder(view) { pageAwaitingFocus = nil }
+        }
     }
 }
