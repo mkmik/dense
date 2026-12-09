@@ -86,10 +86,11 @@ final class SpaceTabs: ObservableObject {
 
     /// The tabs shown in this window, by Surface id, oldest first, and which one is where
     /// Go Back and Go Forward (⌘[ and ⌘]) are, as in a browser. Every switch to another tab
-    /// counts, in this Space or another.
-    // ponytail: never trimmed; a few bytes per switch.
-    private var history: [String] = []
-    private var historyIndex = -1
+    /// counts, in this Space or another. Kept in the user defaults, as the window's frame
+    /// is, so it is the same after a restart; trimmed to the last `historyLimit`.
+    private var history: [String]
+    private var historyIndex: Int
+    private static let historyLimit = 500
 
     /// The Spaces shown in this window, by Space id, most recent last, for ranking the
     /// Spaces that match in Open Space (⌘K).
@@ -121,11 +122,15 @@ final class SpaceTabs: ObservableObject {
 
     private static let selectedKey = "dense.selectedSpace"
     private static let lastTabKey = "dense.lastTab"
+    private static let historyKey = "dense.history"
+    private static let historyIndexKey = "dense.historyIndex"
 
     init(controller: TerminalController) {
         self.controller = controller
         let defaults = UserDefaults.standard
         lastTab = defaults.dictionary(forKey: Self.lastTabKey) as? [String: String] ?? [:]
+        history = defaults.stringArray(forKey: Self.historyKey) ?? []
+        historyIndex = min(defaults.object(forKey: Self.historyIndexKey) as? Int ?? -1, history.count - 1)
 
         // Show the saved Space right away (no terminal yet, so the window's own terminal
         // doesn't flash), and its tab once the lists of its machine are in. A Host's lists
@@ -452,6 +457,7 @@ final class SpaceTabs: ObservableObject {
             } else {
                 history.removeSubrange((historyIndex + 1)...)
                 history.append(id)
+                history.removeFirst(max(0, history.count - Self.historyLimit))
                 historyIndex = history.count - 1
             }
         }
@@ -466,6 +472,8 @@ final class SpaceTabs: ObservableObject {
         }
         UserDefaults.standard.set(selected, forKey: Self.selectedKey)
         UserDefaults.standard.set(lastTab, forKey: Self.lastTabKey)
+        UserDefaults.standard.set(history, forKey: Self.historyKey)
+        UserDefaults.standard.set(historyIndex, forKey: Self.historyIndexKey)
     }
 
     /// The focus moved to a terminal in the window. In a combo, its tab comes to the front.
