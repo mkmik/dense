@@ -134,6 +134,7 @@ private struct BoxView: View {
         Button("Move to Tabs") { tabs.place(surface, in: nil) }
         MoveToBoxMenu(surface: surface, choices: choices, tabs: tabs)
         Button("Rename…") { tabs.renameTab(surface) }
+        Button("Get Info") { InfoWindow.show(surface) }
         Divider()
         Button(surface.spec.terminal != nil ? "Close…" : "Close", role: .destructive) { tabs.closeTab(surface) }
     }
