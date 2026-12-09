@@ -330,6 +330,7 @@ private struct SurfaceTabBar: View {
             } else if let left = tabs.glueTarget(left: surface.id) {
                 Button("Glue to Tab on the Left") { tabs.glue(surface.id, beside: left.id) }
             }
+            Button("Get Info") { InfoWindow.show(surface) }
             Divider()
             Button(surface.spec.terminal != nil ? "Close Tab…" : "Close Tab", role: .destructive) { tabs.closeTab(surface) }
         }
