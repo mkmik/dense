@@ -528,6 +528,20 @@ extension String {
             return Array(self[range].indices)
         }
 
+        // Several words ("fleet di"): each must appear somewhere, in any order.
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        if terms.count > 1 {
+            var hits = Set<String.Index>()
+            for term in terms {
+                guard let range = self.range(of: term, options: .caseInsensitive) else {
+                    hits.removeAll()
+                    break
+                }
+                hits.formUnion(self[range].indices)
+            }
+            if !hits.isEmpty { return hits.sorted() }
+        }
+
         // Fall back to initials match.
         let words = self.split(whereSeparator: \.isWhitespace)
         var queryIndex = query.startIndex
@@ -581,6 +595,13 @@ struct CommandOptionMatch {
         } else if option.subtitle?.matchedIndices(for: query) != nil {
             2
         } else if option.description?.matchedIndices(for: query) != nil {
+            1
+        } else if query.split(whereSeparator: \.isWhitespace).allSatisfy({ term in
+            // Words spread over fields: "fleet di" finds title "diagram" under "Work / fleet".
+            [option.title, option.subtitle, option.description].contains {
+                $0?.range(of: term, options: .caseInsensitive) != nil
+            }
+        }) {
             1
         } else {
             0
