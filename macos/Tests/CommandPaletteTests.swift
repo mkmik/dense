@@ -41,6 +41,21 @@ struct CommandPaletteFilterTests {
     }
 
     /// Options with equal scores keep their original relative order.
+    /// A query of several words matches when every word appears, even
+    /// when they are split by other text like " / ".
+    @Test func multiWordQuery() {
+        let diagram = option(title: "Work / fleet / diagram")
+        let argo = option(title: "Work / fleet / argo")
+
+        #expect([diagram, argo].filteredAndSorted(query: "fleet di") == [diagram])
+        #expect([diagram, argo].filteredAndSorted(query: "di fleet") == [diagram])
+
+        // As the Spaces palette builds them: the path is the subtitle.
+        let space = option(title: "diagram", subtitle: "Work / fleet")
+        let other = option(title: "argo", subtitle: "Work / fleet")
+        #expect([space, other].filteredAndSorted(query: "fleet di") == [space])
+    }
+
     @Test func tiesPreserveOriginalOrder() {
         let first = option(title: "New Window")
         let second = option(title: "New Tab")
