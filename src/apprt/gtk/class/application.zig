@@ -820,6 +820,7 @@ pub const Application = extern struct {
             .redo,
             .go_back,
             .go_forward,
+            .extension,
             => {
                 log.warn("unimplemented action={}", .{action});
                 return false;
