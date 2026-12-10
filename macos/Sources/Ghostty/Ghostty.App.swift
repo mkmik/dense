@@ -633,6 +633,16 @@ extension Ghostty {
                 else { return false }
                 return tabs.goHistory(forward: action.tag == GHOSTTY_ACTION_GO_FORWARD)
 
+            case GHOSTTY_ACTION_EXTENSION:
+                // dense: a click on an Extension's button, from a key binding.
+                guard target.tag == GHOSTTY_TARGET_SURFACE, let surface = target.target.surface,
+                      let tabs = (surfaceView(from: surface)?.window?.windowController as? TerminalController)?.spaceTabs,
+                      let value = action.action.`extension`.title.map({ String(cString: $0) })
+                else { return false }
+                let parts = value.split(separator: ":", maxSplits: 1).map(String.init)
+                guard parts.count == 2 else { return false }
+                return MainActor.assumeIsolated { A2UIHub.shared.click(extension: parts[0], event: parts[1], space: tabs.selected) }
+
             case GHOSTTY_ACTION_GOTO_SPLIT:
                 return gotoSplit(app, target: target, direction: action.action.goto_split)
 

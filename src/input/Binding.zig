@@ -598,6 +598,12 @@ pub const Action = union(enum) {
     /// dense: undo a `go_back`, as a browser's Forward button does.
     go_forward,
 
+    /// dense: do what a click on an Extension's button does, in the Space
+    /// shown. The parameter is the Extension's name and the event the button
+    /// sends, as `NAME:EVENT`. For example, `extension:dowt:removeWorktree`
+    /// is a click on dowt's Done.
+    extension: []const u8,
+
     /// Toggle the tab overview.
     ///
     /// This is only supported on Linux and when the system's libadwaita
@@ -1460,6 +1466,7 @@ pub const Action = union(enum) {
             .move_tab_to_new_window,
             .go_back,
             .go_forward,
+            .extension,
             .toggle_tab_overview,
             .new_split,
             .goto_split,
@@ -3398,6 +3405,11 @@ test "parse: action with string" {
         const binding = try parseSingle("a=set_tab_title:tab");
         try testing.expect(binding.action == .set_tab_title);
         try testing.expectEqualStrings("tab", binding.action.set_tab_title);
+    }
+    {
+        const binding = try parseSingle("a=extension:dowt:removeWorktree");
+        try testing.expect(binding.action == .extension);
+        try testing.expectEqualStrings("dowt:removeWorktree", binding.action.extension);
     }
 }
 

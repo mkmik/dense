@@ -5603,6 +5603,16 @@ pub fn performBindingAction(self: *Surface, action: input.Binding.Action) !bool 
             {},
         ),
 
+        .extension => |v| {
+            const value = try self.alloc.dupeSentinel(u8, v, 0);
+            defer self.alloc.free(value);
+            return try self.rt_app.performAction(
+                .{ .surface = self },
+                .extension,
+                .{ .title = value },
+            );
+        },
+
         .toggle_tab_overview => return try self.rt_app.performAction(
             .{ .surface = self },
             .toggle_tab_overview,

@@ -17,6 +17,11 @@ import OrderedJSON
 /// surfaces come and go. Nothing is replayed after a restart: a new
 /// connection asks for fresh snapshots.
 ///
+/// An Extension's one "dense" message is the actions it publishes, the list sent last:
+/// `{"dense":{"actions":[{"event":"removeWorktree","title":"Done","description":"…"}]}}`.
+/// Each is in the command palette while a Space with one of its Surfaces is shown, and can be
+/// bound with `keybind = KEY=extension:NAME:EVENT`; either sends `event` as a click would.
+///
 /// Only the surfaces shown last are subscribed, as many as live-terminals in the config,
 /// as with terminals: each costs the Extension a lookup and dense a schema check whenever
 /// it changes. Those on screen always stay. An older one is unsubscribed, and subscribed
@@ -67,6 +72,20 @@ final class A2UIHub: ObservableObject {
         if showing[name] == 0 { showing[name] = nil }
     }
 
+    // ponytail: first Surface by order; pick the one on screen if a Space ever has two.
+    /// A key binding's click (the `extension` action): the event `event`, as a button of
+    /// the Extension named `name` sends it, from that Extension's first Surface in the
+    /// Space `space`. False when there is no such Surface or it isn't connected.
+    func click(extension name: String, event: String, space: String?) -> Bool {
+        let store = SpaceStore.shared
+        guard let space = space.flatMap({ store.spaces[$0] }),
+              let surface = space.shown(Array(store.surfaces.values)).first(where: { $0.spec.ui?.extension == name }),
+              let owner = surface.uiExtension, let session = sessions[owner], session.connected
+        else { return false }
+        session.click(event, surface: surface.metadata.name)
+        return true
+    }
+
     private func sync() {
         let store = SpaceStore.shared
         sync(store.extensions, store.surfaces)
@@ -106,6 +125,9 @@ final class ExtensionSession: ObservableObject {
 
     /// Whether the socket is connected, and the hello sent.
     @Published private(set) var connected = false
+
+    /// The actions the Extension publishes on this connection.
+    @Published private(set) var actions: [ExtensionAction] = []
 
     /// Draws the surfaces. A new one for each connection, so the snapshots that come then
     /// create surfaces afresh; the old one is kept until then, to show while disconnected.
@@ -186,6 +208,7 @@ final class ExtensionSession: ObservableObject {
         case .ready:
             buffer = Data()
             errors = [:]
+            actions = []
             resynced = [:]
             let processor = MessageProcessor(catalogs: catalogs)
             processor.outboundListener = { [weak self] message in
@@ -236,8 +259,14 @@ final class ExtensionSession: ObservableObject {
     private func handle(_ line: Data) {
         guard !line.allSatisfy({ $0 == UInt8(ascii: " ") || $0 == UInt8(ascii: "\r") }),
               let json = try? JSONDecoder().decode(JSONValue.self, from: line) else { return }
-        // dense's own messages: none go this way yet.
-        if json.objectValue?["dense"] != nil { return }
+        // dense's own messages: the Extension's actions.
+        if let dense = json.objectValue?["dense"] {
+            if let list = dense.objectValue?["actions"], let data = try? JSONEncoder().encode(list),
+               let actions = try? JSONDecoder().decode([ExtensionAction].self, from: data) {
+                self.actions = actions
+            }
+            return
+        }
         // A fresh snapshot clears what went wrong before.
         if let name = json.objectValue?["createSurface"]?.objectValue?["surfaceId"]?.stringValue { errors[name] = nil }
         try? processor.processMessages(json)
@@ -260,6 +289,14 @@ final class ExtensionSession: ObservableObject {
         }
         guard let data = try? JSONEncoder().encode(message) else { return }
         conn?.send(content: data + Data("\n".utf8), completion: .idempotent)
+    }
+
+    /// Sends the action `event` on the surface `name`, as a click on a button whose
+    /// action is that event, without context, does.
+    func click(_ event: String, surface name: String) {
+        let action = RendererAction(name: event, surfaceID: name, sourceComponentID: "keybind",
+                                    timestamp: ISO8601DateFormatter().string(from: Date()), context: [:], version: .v10)
+        outbound(.action(action))
     }
 
     /// Asks for a surface again: drops it here, then unsubscribes and subscribes, which
@@ -285,4 +322,12 @@ final class ExtensionSession: ObservableObject {
         guard let data = try? JSONSerialization.data(withJSONObject: ["dense": message], options: .withoutEscapingSlashes) else { return }
         conn?.send(content: data + Data("\n".utf8), completion: .idempotent)
     }
+}
+
+/// An action an Extension publishes: the event a click on one of its buttons sends, with a
+/// title for the command palette.
+struct ExtensionAction: Decodable, Equatable {
+    let event: String
+    let title: String
+    let description: String?
 }

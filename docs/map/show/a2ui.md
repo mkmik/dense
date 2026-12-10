@@ -48,6 +48,18 @@ status = "done"
 note = "Secondary, or in a StatusBadge kind's color; without an action, a Modal's trigger"
 
 [[feature]]
+id = "keybind"
+title = "keybind = KEY=extension:NAME:EVENT clicks an Extension's button in the Space shown"
+status = "done"
+note = "Sends the event a button sends, without context, from the Extension's first Surface in the Space; e.g. extension:dowt:removeWorktree is dowt's Done"
+
+[[feature]]
+id = "actions"
+title = "An Extension publishes actions: in the command palette, under its name, in a Space with one of its Surfaces"
+status = "done"
+note = "{\"dense\":{\"actions\":[{\"event\",\"title\",\"description\"}]}}, the list sent last; each shows the key bound to it"
+
+[[feature]]
 id = "catalog-more"
 title = "DiffStat, Code, KeyHint and denGet in dense's catalog"
 status = "todo"

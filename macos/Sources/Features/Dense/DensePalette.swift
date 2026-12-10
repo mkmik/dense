@@ -46,6 +46,7 @@ extension SpaceTabs {
                 CommandOption(title: "Archive Space", subtitle: name, leadingIcon: "archivebox") { self.archiveSpace(space) },
                 CommandOption(title: "Delete Space", subtitle: name, leadingIcon: "trash") { self.deleteSpace(space) },
             ]
+            options += extensionOptions(space)
         }
         if let tab {
             options.append(CommandOption(title: "Rename Tab", subtitle: tab.spec.title, leadingIcon: "pencil") { self.renameTab(tab) })
@@ -88,6 +89,28 @@ extension SpaceTabs {
                           leadingIcon: "folder") { self.select(other) }
         }
         return options
+    }
+
+    /// The actions published by the Extensions with a Surface in `space`, each under its
+    /// Extension's name, with the key bound to it.
+    private func extensionOptions(_ space: Space) -> [CommandOption] {
+        MainActor.assumeIsolated {
+            let store = SpaceStore.shared
+            let config = (NSApp.delegate as? AppDelegate)?.ghostty.config
+            var seen: Set<String> = []
+            return space.shown(Array(store.surfaces.values)).flatMap { surface -> [CommandOption] in
+                guard let name = surface.spec.ui?.extension, let owner = surface.uiExtension,
+                      seen.insert(owner).inserted, let session = A2UIHub.shared.sessions[owner], session.connected
+                else { return [] }
+                return session.actions.map { action in
+                    CommandOption(title: action.title, subtitle: name, description: action.description,
+                                  symbols: config?.keyboardShortcut(for: "extension:\(name):\(action.event)")?.keyList,
+                                  leadingIcon: "puzzlepiece.extension") {
+                        _ = A2UIHub.shared.click(extension: name, event: action.event, space: space.id)
+                    }
+                }
+            }
+        }
     }
 
     /// Every Space, this machine's then each Host's, in the sidebar's order and drawn as there,

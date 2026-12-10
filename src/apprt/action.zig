@@ -368,6 +368,10 @@ pub const Action = union(Key) {
     go_back,
     go_forward,
 
+    /// dense: a click on an Extension's button, as NAME:EVENT (see
+    /// Binding.Action.extension). SetTitle only carries the string.
+    extension: SetTitle,
+
     /// Sync with: ghostty_action_tag_e
     pub const Key = enum(c_int) {
         quit,
@@ -442,6 +446,7 @@ pub const Action = union(Key) {
         resize_window,
         go_back,
         go_forward,
+        extension,
 
         test "ghostty.h Action.Key" {
             try lib.checkGhosttyHEnum(Key, "GHOSTTY_ACTION_");
