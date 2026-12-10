@@ -193,20 +193,29 @@ struct Den: DennetObject {
         /// Whether the terminal's title is one a coding agent sets. Kept instead of the title,
         /// which an agent animates while it works, so the Den only changes when this does.
         var agentTitle = false
+        /// What the program says it is doing (OSC 7501, den's `status.programStatus`), as a
+        /// state dot: the most urgent of its records (see `Den.urgent`), nil when it says
+        /// nothing. Kept instead of the records, whose messages and progress change while it
+        /// works, so the Den only changes when the dot does.
+        var program: String?
 
-        enum CodingKeys: CodingKey { case phase, socket, title }
+        enum CodingKeys: CodingKey { case phase, socket, title, programStatus }
 
-        init(phase: String? = nil, socket: String? = nil, title: String? = nil) {
+        private struct Record: Decodable { var state: String }
+
+        init(phase: String? = nil, socket: String? = nil, title: String? = nil, programStates: [String] = []) {
             self.phase = phase
             self.socket = socket
             agentTitle = title.map(Den.agentTitle) ?? false
+            program = Den.urgent(programStates.map(Den.dot))
         }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.init(phase: try c.decodeIfPresent(String.self, forKey: .phase),
                       socket: try c.decodeIfPresent(String.self, forKey: .socket),
-                      title: try c.decodeIfPresent(String.self, forKey: .title))
+                      title: try c.decodeIfPresent(String.self, forKey: .title),
+                      programStates: (try? c.decodeIfPresent([Record].self, forKey: .programStatus))?.map(\.state) ?? [])
         }
     }
 
@@ -232,6 +241,23 @@ struct Den: DennetObject {
 }
 
 extension Den {
+    /// The state dot for an OSC 7501 state: blocked is waiting on the user, working is busy,
+    /// done is finished and not looked at yet; idle and error are the same words.
+    static func dot(_ state: String) -> String {
+        switch state {
+        case "blocked": return "waiting"
+        case "working": return "busy"
+        default: return state
+        }
+    }
+
+    /// The dot that most needs the user, of `dots`: waiting, then error, done, busy, idle.
+    /// Unknown words count as idle. nil when `dots` is empty.
+    static func urgent(_ dots: [String]) -> String? {
+        let order = ["idle", "busy", "done", "error", "waiting"]
+        return dots.max { (order.firstIndex(of: $0) ?? 0) < (order.firstIndex(of: $1) ?? 0) }
+    }
+
     /// Whether a terminal title is one Claude Code sets: a glyph, a space, then the task,
     /// as in "✳ logo" when it waits or "◐ more" while it works (the glyph spins).
     static func agentTitle(_ title: String) -> Bool {
