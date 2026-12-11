@@ -60,6 +60,12 @@ status = "done"
 note = "{\"dense\":{\"actions\":[{\"event\",\"title\",\"description\"}]}}, the list sent last; each shows the key bound to it"
 
 [[feature]]
+id = "action-opens"
+title = "An action may open one of the panel's sheets, from the palette or a key, as a click on its trigger does"
+status = "done"
+note = "\"opens\": the trigger's component id; dense shows that Modal's content in a sheet on the window in front, closed by Close or when the Modal goes"
+
+[[feature]]
 id = "catalog-more"
 title = "DiffStat, Code, KeyHint and denGet in dense's catalog"
 status = "todo"
