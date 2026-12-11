@@ -38,6 +38,8 @@ final class SpaceTabs: ObservableObject {
 
     /// True while the tab in front has no terminal because its den does not run yet.
     @Published private(set) var waiting = false
+    /// Whether the sidebar shows only the Spaces with something going on (View > Show Activity).
+    @Published var activeOnly = false
 
     /// The terminals' font, as Ghostty resolved it from the config, once a terminal has
     /// been shown. The sidebar uses it.

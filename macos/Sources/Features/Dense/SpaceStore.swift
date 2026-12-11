@@ -314,10 +314,10 @@ extension Space {
 
     /// Lays out spaces as sidebar rows: each space is followed by its children, then the
     /// Spaces it gathers, in its list's order, without their children. Siblings are sorted
-    /// by order, then name. Children of a collapsed space are left out. A space whose
+    /// by order, then name. Children of a collapsed space are left out, unless `unfold`. A space whose
     /// parent does not exist is shown at the top level. Spaces whose parents form a loop
     /// are not shown.
-    static func rows(_ spaces: [Space]) -> [Row] {
+    static func rows(_ spaces: [Space], unfold: Bool = false) -> [Row] {
         let byID = Dictionary(spaces.map { ($0.id, $0) }) { a, _ in a }
         let ids = Set(byID.keys)
         let children = Dictionary(grouping: spaces) { space in
@@ -331,7 +331,7 @@ extension Space {
             }
             for space in sorted {
                 rows.append(Row(space: space, depth: depth, parent: parent))
-                guard space.spec.collapsed != true else { continue }
+                guard unfold || space.spec.collapsed != true else { continue }
                 add(space.id, depth + 1)
                 for name in space.spec.gather ?? [] {
                     guard let other = byID[objectID(space.metadata.namespace, name)] else { continue }
@@ -389,20 +389,26 @@ extension Space {
         let text = words.filter { !$0.hasPrefix("#") && !$0.contains("://") }.joined(separator: " ")
         guard !tags.isEmpty || !links.isEmpty || !text.isEmpty else { return rows }
 
-        let parents = Dictionary(rows.map { ($0.id, $0.parent) }) { a, _ in a }
         // Rows come after the row above them, so a parent's answer is known first.
         var tagged: [String: Bool] = [:]
-        var keep = Set<String>()
-        for row in rows {
+        return keeping(rows) { row in
             tagged[row.id] = !Set(row.space.spec.tags ?? []).isDisjoint(with: tags) || tagged[row.parent] == true
-            guard tags.isEmpty || tagged[row.id] == true,
-                  links.isEmpty || links.contains(where: { link in row.space.links.contains { matchesLink(link, $0) } }),
-                  text.isEmpty || (row.title ?? row.space.spec.title ?? row.space.metadata.name).localizedCaseInsensitiveContains(text)
-            else { continue }
-            var id: String? = row.id
-            while let current = id, !current.isEmpty, keep.insert(current).inserted { id = parents[current] }
+            return (tags.isEmpty || tagged[row.id] == true)
+                && (links.isEmpty || links.contains(where: { link in row.space.links.contains { matchesLink(link, $0) } }))
+                && (text.isEmpty || (row.title ?? row.space.spec.title ?? row.space.metadata.name).localizedCaseInsensitiveContains(text))
         }
-        return rows.filter { keep.contains($0.id) }
+    }
+
+    /// The rows `keep` says yes to, and the rows above them, to show where they are.
+    /// `keep` is asked about every row, in order.
+    static func keeping(_ rows: [Row], _ keep: (Row) -> Bool) -> [Row] {
+        let parents = Dictionary(rows.map { ($0.id, $0.parent) }) { a, _ in a }
+        var kept = Set<String>()
+        for row in rows where keep(row) {
+            var id: String? = row.id
+            while let current = id, !current.isEmpty, kept.insert(current).inserted { id = parents[current] }
+        }
+        return rows.filter { kept.contains($0.id) }
     }
 
     /// A Space's tabs (`tabs`) as stops, in tab order: a tab alone, or a combo of a tab
@@ -585,6 +591,16 @@ final class SpaceStore: ObservableObject {
     func den(of surface: Surface) -> Den? {
         surface.spec.terminal.flatMap { dens[objectID(surface.metadata.namespace, $0.den)] }
     }
+
+    /// A Space's dot: its own state, or what a program in one of its tabs says (OSC 7501),
+    /// whichever needs the user most.
+    func dot(of space: Space) -> String? {
+        let programs = space.shown(Array(surfaces.values)).compactMap { den(of: $0)?.status?.program }
+        return Den.urgent(programs + [space.spec.state].compactMap { $0 })
+    }
+
+    /// Whether a Space has something going on: a dot that is not idle.
+    func active(_ space: Space) -> Bool { dot(of: space).map { $0 != "idle" } ?? false }
 
     private struct WatchEvent<Object: Decodable>: Decodable {
         var type: String

@@ -1093,6 +1093,11 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
         showCommandPalette(.openSpace)
     }
 
+    /// View > Show Activity (⌘.): the sidebar shows only the Spaces with something going on.
+    @IBAction func toggleActivity(_ sender: Any?) {
+        spaceTabs.activeOnly.toggle()
+    }
+
     override func windowDidLoad() {
         super.windowDidLoad()
         guard let window else { return }
@@ -1770,6 +1775,10 @@ class TerminalController: BaseTerminalController, TabGroupCloseCoordinator.Contr
 extension TerminalController {
     override func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
+        case #selector(toggleActivity):
+            item.state = spaceTabs.activeOnly ? .on : .off
+            return true
+
         case #selector(closeTabsOnTheRight):
             guard let window, let tabGroup = window.tabGroup else { return false }
             guard let currentIndex = tabGroup.windows.firstIndex(of: window) else { return false }

@@ -27,6 +27,20 @@ struct SpaceTreeTests {
         #expect(names("  ") == rows.map(\.space.metadata.name))
     }
 
+    @Test func keepingKeepsTheChosenRowsAndTheRowsAbove() {
+        let spaces = [
+            space("top", collapsed: true),
+            space("a", parent: "top"),
+            space("a1", parent: "a"),
+            space("b", parent: "top"),
+            space("other"),
+        ]
+        #expect(Space.rows(spaces).map(\.space.metadata.name) == ["other", "top"])
+        let rows = Space.rows(spaces, unfold: true)
+        #expect(Space.keeping(rows) { $0.space.metadata.name == "a1" }.map(\.space.metadata.name) == ["top", "a", "a1"])
+        #expect(Space.keeping(rows) { _ in false }.isEmpty)
+    }
+
     @Test func filterByAPastedLinkKeepsTheSpacesWithThatLink() {
         func linked(_ name: String, _ links: [String: String]) -> Space {
             var s = space(name, parent: "top")
