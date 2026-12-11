@@ -286,6 +286,8 @@ private struct DenVersion: View {
     let namespace: String
     let name: String
     @State private var version: String?
+    /// The version of dense's den binary, as `den --version` says; nil until known.
+    @State private var latest: String?
     @State private var problem: String?
     /// What the last upgrade said, as "default/x: den 1.0 -> 1.1".
     @State private var upgraded: String?
@@ -309,8 +311,9 @@ private struct DenVersion: View {
                     }
                     Button("Upgrade") { Task { await upgrade() } }
                         .controlSize(.small)
-                        // den upgrade refuses a den that does not report its version.
-                        .disabled(version == nil || upgrading)
+                        // den upgrade refuses a den that does not report its version;
+                        // one already at dense's den's version has nothing to upgrade to.
+                        .disabled(version == nil || version == latest || upgrading)
                         .help("Replace this den with \(SpaceTabs.denPath), keeping the program running")
                 }
             }
@@ -327,6 +330,9 @@ private struct DenVersion: View {
     private func ask() async {
         version = nil
         problem = nil
+        let (_, said, _) = await Self.run([SpaceTabs.denPath, "--version"])
+        latest = String(decoding: said, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "den ", with: "")
         // ponytail: a Den on a Host runs there; asking it would go through ssh, as attaching does.
         if SpaceStore.shared.host(named: namespace) != nil {
             problem = "Asking a den on a Host is not done yet"
@@ -354,9 +360,13 @@ private struct DenVersion: View {
 
     /// Runs `den <args> -f <this Den's URL>` against dennet; its exit status, stdout and stderr.
     private func den(_ args: String...) async -> (Int32, Data, String) {
-        let args = [SpaceTabs.denPath] + args + ["--unix-socket", SpaceStore.shared.socketPath,
-                                                 "-f", SpaceTabs.denURL(namespace, name)]
-        return await Task.detached {
+        await Self.run([SpaceTabs.denPath] + args + ["--unix-socket", SpaceStore.shared.socketPath,
+                                                     "-f", SpaceTabs.denURL(namespace, name)])
+    }
+
+    /// Runs a program; its exit status, stdout and stderr.
+    private static func run(_ args: [String]) async -> (Int32, Data, String) {
+        await Task.detached {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
             process.arguments = args
