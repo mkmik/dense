@@ -8,7 +8,8 @@ import SwiftUI
 /// and fields dense itself doesn't know about. The fields are read-only until you click the
 /// pen, so a stray click or keystroke changes nothing. A change is saved when you press
 /// Return or leave the field, as in Finder. The window reloads when the object changes in dennet.
-/// Get Info again on the same object brings its window to the front.
+/// Get Info again on the same object brings its window to the front. A terminal Surface's
+/// window also shows, read-only, the Den it attaches to.
 @MainActor
 enum InfoWindow {
     private static var windows: [String: NSWindow] = [:]
@@ -19,23 +20,35 @@ enum InfoWindow {
     }
 
     static func show(_ surface: Surface) {
-        show(surface, resource: "surfaces", kind: "Surface",
+        // ponytail: the Den named when the window opens; reopen it if the Surface moves to another.
+        let den = surface.spec.terminal.map { terminal in
+            let id = objectID(surface.metadata.namespace, terminal.den)
+            return InfoModel(
+                kind: "Den", path: path(surface.metadata.namespace, "dens", terminal.den),
+                changes: SpaceStore.shared.$dens.map { $0[id] }.removeDuplicates().map { _ in () }.eraseToAnyPublisher())
+        }
+        show(surface, resource: "surfaces", kind: "Surface", den: den,
              changes: SpaceStore.shared.$surfaces.map { $0[surface.id] }.removeDuplicates().map { _ in () }.eraseToAnyPublisher())
     }
 
-    private static func show(_ object: some DennetObject, resource: String, kind: String, changes: AnyPublisher<Void, Never>) {
+    private static func path(_ namespace: String?, _ resource: String, _ name: String) -> String {
+        "/apis/den.mkm.pub/v1alpha1/namespaces/\(namespace ?? "default")/\(resource)/\(name)"
+    }
+
+    private static func show(_ object: some DennetObject, resource: String, kind: String, den: InfoModel? = nil,
+                             changes: AnyPublisher<Void, Never>) {
         let id = "\(resource)/\(object.id)"
         if let window = windows[id] { return window.makeKeyAndOrderFront(nil) }
         let meta = object.metadata
-        let model = InfoModel(
-            kind: kind,
-            path: "/apis/den.mkm.pub/v1alpha1/namespaces/\(meta.namespace ?? "default")/\(resource)/\(meta.name)",
-            changes: changes)
+        let model = InfoModel(kind: kind, path: path(meta.namespace, resource, meta.name), changes: changes)
+        model.den = den
+        // As tall as the screen leaves room for, up to 900 points.
+        let height = min(900, (NSScreen.main?.visibleFrame.height ?? 640) - 40)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 380, height: 600),
+            contentRect: NSRect(x: 0, y: 0, width: 380, height: height),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.contentViewController = NSHostingController(rootView: InfoView(model: model))
-        window.setContentSize(NSSize(width: 380, height: 600))
+        window.setContentSize(NSSize(width: 380, height: height))
         window.title = "\(meta.name) Info"
         window.isReleasedWhenClosed = false
         window.center()
@@ -59,6 +72,8 @@ final class InfoModel: ObservableObject {
     @Published var problem: String?
     /// Whether the fields can be changed: off until the pen is clicked.
     @Published var editing = false
+    /// The Den a terminal Surface attaches to, shown read-only below the Surface.
+    var den: InfoModel?
     private var watch: AnyCancellable?
 
     /// dennet's OpenAPI schemas by name, fetched once; empty if dennet has none to give.
@@ -178,7 +193,16 @@ private struct InfoView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if let object = model.object {
-                    content(object)
+                    header(object)
+                    if let den = model.den {
+                        InfoSection(model.kind, large: true) {
+                            VStack(alignment: .leading, spacing: 10) { InfoDetails(model: model, object: object) }
+                        }
+                        Divider()
+                        InfoSection("Den", large: true) { DenDetails(model: den) }
+                    } else {
+                        InfoDetails(model: model, object: object)
+                    }
                 } else if model.problem == nil {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -193,11 +217,9 @@ private struct InfoView: View {
     }
 
     @ViewBuilder
-    private func content(_ object: [String: Any]) -> some View {
+    private func header(_ object: [String: Any]) -> some View {
         let meta = object["metadata"] as? [String: Any] ?? [:]
         let spec = object["spec"] as? [String: Any] ?? [:]
-        let status = object["status"] as? [String: Any] ?? [:]
-        let schema = model.properties(model.root)
         let name = meta["name"] as? String ?? ""
         let modified = (meta["managedFields"] as? [[String: Any]] ?? []).compactMap { $0["time"] as? String }.max()
 
@@ -206,7 +228,7 @@ private struct InfoView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text((spec["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? name)
                     .font(.system(size: 13, weight: .semibold)).lineLimit(2)
-                if let modified { Text("Modified: \(date(modified))").foregroundStyle(.secondary) }
+                if let modified { Text("Modified: \(infoDate(modified))").foregroundStyle(.secondary) }
             }
             Spacer()
             Button {
@@ -221,14 +243,155 @@ private struct InfoView: View {
             .help(model.editing ? "Stop Editing" : "Edit")
         }
         Divider()
+    }
+
+    private func icon(_ spec: [String: Any]) -> String {
+        guard model.kind == "Surface" else { return "square.stack" }
+        switch spec["kind"] as? String {
+        case "web": return "globe"
+        case "ui": return "square.grid.2x2"
+        default: return "terminal"
+        }
+    }
+}
+
+private func infoDate(_ iso: String) -> String {
+    (try? Date(iso, strategy: .iso8601)).map { $0.formatted(date: .abbreviated, time: .standard) } ?? iso
+}
+
+/// The Den below a terminal Surface: its own model, never in editing, so read-only.
+private struct DenDetails: View {
+    @ObservedObject var model: InfoModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let object = model.object {
+                let meta = object["metadata"] as? [String: Any] ?? [:]
+                DenVersion(namespace: meta["namespace"] as? String ?? "default", name: meta["name"] as? String ?? "")
+                InfoDetails(model: model, object: object)
+            } else if model.problem == nil {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+            if let problem = model.problem {
+                Text(problem).foregroundStyle(.red).textSelection(.enabled)
+            }
+        }
+    }
+}
+
+/// The version of den that runs a Den, as `den get` asks it over its socket, and a button
+/// that runs `den upgrade`: it replaces the running den with dense's den binary
+/// (`SpaceTabs.denPath`), without stopping the program.
+private struct DenVersion: View {
+    let namespace: String
+    let name: String
+    @State private var version: String?
+    @State private var problem: String?
+    /// What the last upgrade said, as "default/x: den 1.0 -> 1.1".
+    @State private var upgraded: String?
+    @State private var upgrading = false
+
+    var body: some View {
+        InfoGrid {
+            GridRow {
+                InfoLabel("den Version")
+                HStack {
+                    if let version {
+                        Text(version).textSelection(.enabled)
+                    } else if let problem {
+                        Text(problem).foregroundStyle(.red).textSelection(.enabled).lineLimit(4)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                    Spacer()
+                    if upgrading {
+                        ProgressView().controlSize(.small)
+                    }
+                    Button("Upgrade") { Task { await upgrade() } }
+                        .controlSize(.small)
+                        // den upgrade refuses a den that does not report its version.
+                        .disabled(version == nil || upgrading)
+                        .help("Replace this den with \(SpaceTabs.denPath), keeping the program running")
+                }
+            }
+            if let upgraded {
+                GridRow {
+                    Color.clear.frame(width: 0, height: 0).gridColumnAlignment(.trailing)
+                    Text(upgraded).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+        }
+        .task(id: "\(namespace)/\(name)") { await ask() }
+    }
+
+    private func ask() async {
+        version = nil
+        problem = nil
+        // ponytail: a Den on a Host runs there; asking it would go through ssh, as attaching does.
+        if SpaceStore.shared.host(named: namespace) != nil {
+            problem = "Asking a den on a Host is not done yet"
+            return
+        }
+        let (status, out, err) = await den("get", "-o", "json")
+        let object = (try? JSONSerialization.jsonObject(with: out)) as? [String: Any]
+        if status == 0, let v = (object?["status"] as? [String: Any])?["denVersion"] as? String {
+            version = v
+        } else if status == 0 {
+            problem = "Unknown: this den is from before den reported its version"
+        } else {
+            problem = err
+        }
+    }
+
+    private func upgrade() async {
+        upgrading = true
+        let (status, out, err) = await den("upgrade")
+        upgrading = false
+        upgraded = status == 0 ? String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        await ask()
+        if status != 0 { problem = err; version = nil }
+    }
+
+    /// Runs `den <args> -f <this Den's URL>` against dennet; its exit status, stdout and stderr.
+    private func den(_ args: String...) async -> (Int32, Data, String) {
+        let args = [SpaceTabs.denPath] + args + ["--unix-socket", SpaceStore.shared.socketPath,
+                                                 "-f", SpaceTabs.denURL(namespace, name)]
+        return await Task.detached {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = args
+            let out = Pipe(), err = Pipe()
+            process.standardOutput = out
+            process.standardError = err
+            do { try process.run() } catch { return (-1, Data(), error.localizedDescription) }
+            let stdout = out.fileHandleForReading.readDataToEndOfFile()
+            let stderr = err.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return (process.terminationStatus, stdout,
+                    String(decoding: stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        }.value
+    }
+}
+
+/// An object's sections: General, Spec, Labels, Annotations and Status.
+private struct InfoDetails: View {
+    @ObservedObject var model: InfoModel
+    let object: [String: Any]
+
+    var body: some View {
+        let meta = object["metadata"] as? [String: Any] ?? [:]
+        let spec = object["spec"] as? [String: Any] ?? [:]
+        let status = object["status"] as? [String: Any] ?? [:]
+        let schema = model.properties(model.root)
+        let name = meta["name"] as? String ?? ""
 
         InfoSection("General") {
             InfoGrid {
                 row("Kind", model.kind)
                 row("Name", name)
                 row("Namespace", meta["namespace"] as? String)
-                row("Created", (meta["creationTimestamp"] as? String).map(date))
-                row("Deleted", (meta["deletionTimestamp"] as? String).map(date))
+                row("Created", (meta["creationTimestamp"] as? String).map(infoDate))
+                row("Deleted", (meta["deletionTimestamp"] as? String).map(infoDate))
                 row("UID", meta["uid"] as? String)
                 row("Resource Version", meta["resourceVersion"] as? String)
             }
@@ -263,28 +426,19 @@ private struct InfoView: View {
         }
     }
 
-    private func icon(_ spec: [String: Any]) -> String {
-        guard model.kind == "Surface" else { return "square.stack" }
-        switch spec["kind"] as? String {
-        case "web": return "globe"
-        case "ui": return "square.grid.2x2"
-        default: return "terminal"
-        }
-    }
-
-    private func date(_ iso: String) -> String {
-        (try? Date(iso, strategy: .iso8601)).map { $0.formatted(date: .abbreviated, time: .standard) } ?? iso
-    }
 }
 
 /// A part of the window under a disclosure triangle, open at first, as in Finder.
 private struct InfoSection<Content: View>: View {
     let title: String
+    /// For the halves of a Surface's window: the Surface and its Den.
+    var large = false
     let content: Content
     @State private var open = true
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: String, large: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.large = large
         self.content = content()
     }
 
@@ -292,7 +446,7 @@ private struct InfoSection<Content: View>: View {
         DisclosureGroup(isExpanded: $open) {
             content.padding(.top, 4)
         } label: {
-            Text(title + ":").font(.system(size: 11, weight: .semibold))
+            Text(title + ":").font(.system(size: large ? 13 : 11, weight: .semibold))
         }
     }
 }
