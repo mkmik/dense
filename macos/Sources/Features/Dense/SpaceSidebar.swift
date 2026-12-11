@@ -349,8 +349,17 @@ struct SpaceRow: View {
     /// Set for a section: a chevron in place of the dot, which calls this to fold or
     /// unfold it, and the title in grey.
     var fold: (() -> Void)?
+    @ObservedObject private var store = SpaceStore.shared
+
+    /// The Space's own state, or what a program in one of its tabs says (OSC 7501), whichever
+    /// needs the user most.
+    private var state: String? {
+        let programs = space.shown(Array(store.surfaces.values)).compactMap { store.den(of: $0)?.status?.program }
+        return Den.urgent(programs + [space.spec.state].compactMap { $0 })
+    }
 
     var body: some View {
+        let dot = state
         HStack(alignment: .top, spacing: 0) {
             // Idle (or unset) is a hollow ring; every other state is a filled dot.
             Group {
@@ -361,10 +370,10 @@ struct SpaceRow: View {
                         .frame(width: cell.width, height: cell.height)
                         .contentShape(Rectangle())
                         .onTapGesture(perform: fold)
-                } else if space.spec.state == nil || space.spec.state == "idle" {
-                    Circle().strokeBorder(Self.color(space.spec.state), lineWidth: 1)
+                } else if dot == nil || dot == "idle" {
+                    Circle().strokeBorder(Self.color(dot), lineWidth: 1)
                 } else {
-                    Circle().fill(Self.color(space.spec.state))
+                    Circle().fill(Self.color(dot))
                 }
             }
                 .frame(width: fold == nil ? 7 : nil, height: fold == nil ? 7 : nil)
@@ -394,13 +403,13 @@ struct SpaceRow: View {
         }
     }
 
-    /// Colors for both the state dot (idle, busy, waiting, error) and badge tones (info, muted, ...).
+    /// Colors for both the state dot (idle, busy, waiting, done, error) and badge tones (info, muted, ...).
     private static func color(_ name: String?) -> Color {
         switch name {
         case "busy", "info": return .blue
         case "waiting", "warning": return .orange
         case "error": return .red
-        case "success": return .green
+        case "done", "success": return .green
         default: return .secondary
         }
     }
