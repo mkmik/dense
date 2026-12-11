@@ -80,3 +80,34 @@ private struct Drawn: View {
         }
     }
 }
+
+/// A Modal's content in a sheet of dense's own, for an action that opens it from the
+/// command palette or a key: drawn as the panel draws it, with a Close as the Modal's has.
+/// It closes once the Modal is gone from the surface, as the Modal's own sheet does.
+struct ModalSheet: View {
+    @ObservedObject var model: SurfaceViewModel
+    let modalID: String
+    let trigger: String
+    let catalogs: [Catalog<ComponentImplementation>]
+    let close: () -> Void
+
+    var body: some View {
+        let modal = ExtensionSession.modal(trigger: trigger, in: model.rootNode).flatMap { $0.id == modalID ? $0 : nil }
+        VStack(alignment: .leading, spacing: 12) {
+            if let content = modal?.child(for: "content") {
+                ComponentNodeView(node: content)
+                    .environment(\.a2uiTheme, model.theme)
+                    .environment(\.a2uiSurfaceMetadata, model.metadata)
+                    .environment(\.a2uiCatalogs, Dictionary(catalogs.map { ($0.id, $0) }) { $1 })
+                    .environment(\.a2uiDefaultCatalogID, catalogs.first?.id)
+            }
+            HStack {
+                Spacer()
+                Button("Close", action: close).keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding()
+        .frame(minWidth: 360, alignment: .leading)
+        .onChange(of: modal == nil) { _, gone in if gone { close() } }
+    }
+}

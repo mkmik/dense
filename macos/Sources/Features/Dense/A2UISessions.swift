@@ -5,6 +5,7 @@ import Combine
 import Foundation
 import Network
 import OrderedJSON
+import SwiftUI
 
 /// The A2UI sessions of this app: one per Extension that has a Surface to show, over the
 /// Unix socket the Extension listens on (t8y: the A2UI surfaces PRD).
@@ -21,6 +22,9 @@ import OrderedJSON
 /// `{"dense":{"actions":[{"event":"removeWorktree","title":"Done","description":"…"}]}}`.
 /// Each is in the command palette while a Space with one of its Surfaces is shown, and can be
 /// bound with `keybind = KEY=extension:NAME:EVENT`; either sends `event` as a click would.
+/// An action with `"opens": TRIGGER` sends nothing itself: it opens, in a sheet on the window
+/// in front, the Modal whose trigger is the component TRIGGER, as a click on it does in the
+/// panel. Its `event` still names it for key bindings, and is what an older dense sends.
 ///
 /// Only the surfaces shown last are subscribed, as many as live-terminals in the config,
 /// as with terminals: each costs the Extension a lookup and dense a schema check whenever
@@ -75,13 +79,17 @@ final class A2UIHub: ObservableObject {
     // ponytail: first Surface by order; pick the one on screen if a Space ever has two.
     /// A key binding's click (the `extension` action): the event `event`, as a button of
     /// the Extension named `name` sends it, from that Extension's first Surface in the
-    /// Space `space`. False when there is no such Surface or it isn't connected.
+    /// Space `space`. False when there is no such Surface or it isn't connected. An action
+    /// that opens a sheet opens it instead.
     func click(extension name: String, event: String, space: String?) -> Bool {
         let store = SpaceStore.shared
         guard let space = space.flatMap({ store.spaces[$0] }),
               let surface = space.shown(Array(store.surfaces.values)).first(where: { $0.spec.ui?.extension == name }),
               let owner = surface.uiExtension, let session = sessions[owner], session.connected
         else { return false }
+        if let trigger = session.actions.first(where: { $0.event == event })?.opens {
+            return session.open(trigger: trigger, surface: surface.metadata.name)
+        }
         session.click(event, surface: surface.metadata.name)
         return true
     }
@@ -299,6 +307,32 @@ final class ExtensionSession: ObservableObject {
         outbound(.action(action))
     }
 
+    /// Opens the Modal of the surface `name` whose trigger is the component `trigger`, in a
+    /// sheet on the window in front, as a click on the trigger does in the panel. False when
+    /// there is no such Modal, or the window already shows a sheet.
+    func open(trigger: String, surface name: String) -> Bool {
+        guard let model = processor.surfaceGroupModel[name], let window = DenseCatalog.keyController?.window,
+              window.attachedSheet == nil, let modal = Self.modal(trigger: trigger, in: model.rootNode)
+        else { return false }
+        let sheet = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        sheet.isReleasedWhenClosed = false
+        let host = NSHostingController(rootView: ModalSheet(model: model, modalID: modal.id, trigger: trigger, catalogs: catalogs) {
+            [weak window, weak sheet] in
+            if let sheet { window?.endSheet(sheet) }
+        })
+        host.sizingOptions = [.preferredContentSize]
+        sheet.contentViewController = host
+        window.beginSheet(sheet)
+        return true
+    }
+
+    /// The Modal whose trigger is the component `trigger`, under `node`.
+    static func modal(trigger: String, in node: Node?) -> Node? {
+        guard let node else { return nil }
+        if node.type == "Modal", node.child(for: "trigger")?.id == trigger { return node }
+        return node.allChildNodes.lazy.compactMap { modal(trigger: trigger, in: $0) }.first
+    }
+
     /// Asks for a surface again: drops it here, then unsubscribes and subscribes, which
     /// makes the Extension send a full snapshot.
     private func resync(_ name: String) {
@@ -325,9 +359,10 @@ final class ExtensionSession: ObservableObject {
 }
 
 /// An action an Extension publishes: the event a click on one of its buttons sends, with a
-/// title for the command palette.
+/// title for the command palette. With `opens`, it opens the Modal that component triggers.
 struct ExtensionAction: Decodable, Equatable {
     let event: String
+    let opens: String?
     let title: String
     let description: String?
 }
