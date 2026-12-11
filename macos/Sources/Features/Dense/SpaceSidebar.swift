@@ -138,10 +138,17 @@ struct SpaceSidebar: View {
         filterFocused = false
     }
 
-    /// The rows of one machine's Spaces, through the filter.
+    /// The rows of one machine's Spaces, through the filter. Showing only active Spaces
+    /// unfolds the sections, so none hides behind a fold.
     private func rows(on host: String?) -> [Space.Row] {
-        Space.filter(Space.rows(store.spaces(on: host)), activeFilter)
+        let activeOnly = tabs.activeOnly
+        let rows = Space.filter(Space.rows(store.spaces(on: host), unfold: activeOnly), activeFilter)
+        guard activeOnly else { return rows }
+        return Space.keeping(rows) { store.active($0.space) }
     }
+
+    /// Whether some Spaces may be hidden, by the filter or by showing only active Spaces.
+    private var narrowed: Bool { !activeFilter.isEmpty || tabs.activeOnly }
 
     /// What the Spaces are filtered by: nothing while the filter is switched off.
     private var activeFilter: String { filterOff ? "" : filter }
@@ -156,7 +163,7 @@ struct SpaceSidebar: View {
                 ForEach([nil] + store.hostNames.map(Optional.some), id: \.self) { host in
                     let rows = self.rows(on: host)
                     // While filtering, a machine with no match is left out.
-                    if activeFilter.isEmpty || !rows.isEmpty {
+                    if !narrowed || !rows.isEmpty {
                         HostHeader(name: host ?? "localhost", look: look)
                         if let host, let problem = store.hostProblems[host] {
                             Text(problem).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
@@ -230,7 +237,7 @@ struct SpaceSidebar: View {
                         $0.id != row.id && middles[$0.id, default: 0] < value.location.y
                     }.count)
                     drag = nil
-                }, including: activeFilter.isEmpty && !row.gathered ? .all : .subviews)
+                }, including: !narrowed && !row.gathered ? .all : .subviews)
             .contextMenu {
                 Button("New Subspace…") { tabs.newSpace(parent: row.space) }
                 Button("Rename…") { tabs.renameSpace(row.space) }
@@ -351,15 +358,8 @@ struct SpaceRow: View {
     var fold: (() -> Void)?
     @ObservedObject private var store = SpaceStore.shared
 
-    /// The Space's own state, or what a program in one of its tabs says (OSC 7501), whichever
-    /// needs the user most.
-    private var state: String? {
-        let programs = space.shown(Array(store.surfaces.values)).compactMap { store.den(of: $0)?.status?.program }
-        return Den.urgent(programs + [space.spec.state].compactMap { $0 })
-    }
-
     var body: some View {
-        let dot = state
+        let dot = store.dot(of: space)
         HStack(alignment: .top, spacing: 0) {
             // Idle (or unset) is a hollow ring; every other state is a filled dot.
             Group {
@@ -403,13 +403,14 @@ struct SpaceRow: View {
         }
     }
 
-    /// Colors for both the state dot (idle, busy, waiting, done, error) and badge tones (info, muted, ...).
-    private static func color(_ name: String?) -> Color {
+    /// Colors for both the state dot (idle, busy, waiting, done, error) and badge tones
+    /// (info, muted, ...): muted, not the system's bright ones.
+    static func color(_ name: String?) -> Color {
         switch name {
-        case "busy", "info": return .blue
-        case "waiting", "warning": return .orange
-        case "error": return .red
-        case "done", "success": return .green
+        case "busy", "info": return Color(red: 0.29, green: 0.44, blue: 0.70)
+        case "waiting", "warning": return Color(red: 0.83, green: 0.56, blue: 0.27)
+        case "error": return Color(red: 0.78, green: 0.32, blue: 0.30)
+        case "done", "success": return Color(red: 0.36, green: 0.61, blue: 0.40)
         default: return .secondary
         }
     }

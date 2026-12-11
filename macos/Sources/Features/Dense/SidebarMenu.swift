@@ -32,6 +32,7 @@ enum SidebarMenu {
         view.addItem(sections)
         // To the window's controller, through the responder chain.
         view.addItem(NSMenuItem(title: "Open Space…", action: #selector(TerminalController.openSpace(_:)), keyEquivalent: "k"))
+        view.addItem(NSMenuItem(title: "Show Activity", action: #selector(TerminalController.toggleActivity(_:)), keyEquivalent: "."))
     }
 
     /// Menu items hold their target weakly, so it is a long-lived object.

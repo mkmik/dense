@@ -19,6 +19,8 @@ struct SpaceWindowView<Terminal: View>: View {
     @State private var dragStartWidth: Double?
     /// Whether the sidebar is folded away, in this window only.
     @State private var sidebarHidden = false
+    /// Whether the eye's tip shows, outside the eye's own hosting view, which would clip it.
+    @State private var activityTip = false
     /// Where web links clicked in a terminal open (see SpaceTabs.openLinksKey): "tab" for a
     /// browser tab here, else the default browser. The globe at the top right flips it.
     @AppStorage(SpaceTabs.openLinksKey) private var openLinks = ""
@@ -41,6 +43,10 @@ struct SpaceWindowView<Terminal: View>: View {
                     // The titlebar row, right of the window buttons.
                     HStack(spacing: 0) {
                         Spacer(minLength: 0)
+                        NotWindowDraggable(content: ActivityButton(tabs: tabs, store: store, tip: $activityTip))
+                            .overlay(alignment: .topTrailing) {
+                                if activityTip { ActivityTip(activeOnly: tabs.activeOnly).offset(y: 28) }
+                            }
                         NotWindowDraggable(content: Button { tabs.pickParent() } label: {
                             Image(systemName: "plus").frame(width: 22, height: 22).contentShape(Rectangle())
                         }
@@ -50,6 +56,8 @@ struct SpaceWindowView<Terminal: View>: View {
                     }
                     .padding(.horizontal, 8)
                     .frame(height: Self.titlebarHeight)
+                    // Above the Spaces, which the eye's tip hangs over.
+                    .zIndex(1)
                     SpaceSidebar(tabs: tabs, selection: ghostty.config.backgroundColor, look: terminalLook,
                                  boxes: boxes, boxChoices: boxChoices)
                 }
@@ -421,5 +429,60 @@ private struct PagePalette: View {
             mode: controller.commandPaletteMode,
             ghosttyConfig: ghostty.config,
             updateViewModel: (NSApp.delegate as? AppDelegate)?.updateViewModel) { _ in }
+    }
+}
+
+/// The eye at the top of the sidebar: shows only the Spaces with something going on, or
+/// all of them again (View > Show Activity, ⌘.). A blue dot on it while some Space has
+/// something going on. On hover, after a moment, it sets `tip`, for `ActivityTip`.
+private struct ActivityButton: View {
+    @ObservedObject var tabs: SpaceTabs
+    @ObservedObject var store: SpaceStore
+    @Binding var tip: Bool
+    @State private var hover = false
+
+    var body: some View {
+        Button { tabs.activeOnly.toggle() } label: {
+            Image(systemName: tabs.activeOnly ? "eye.fill" : "eye")
+                .frame(width: 22, height: 22)
+                .overlay(alignment: .topTrailing) {
+                    if store.spaces.values.contains(where: store.active) {
+                        Circle().fill(SpaceRow.color("busy")).frame(width: 7, height: 7)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(tabs.activeOnly ? .primary : .secondary)
+        .onHover { inside in
+            hover = inside
+            if !inside { tip = false; return }
+            // After a moment, as a native tooltip does.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if hover { tip = true } }
+        }
+    }
+}
+
+/// The eye's tip: its name and key.
+private struct ActivityTip: View {
+    let activeOnly: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(activeOnly ? "Show All" : "Show Activity")
+            Text("⌘.")
+                .padding(.horizontal, 4)
+                .padding(.vertical, 1)
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.secondary.opacity(0.4)))
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
+        .fixedSize()
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 7).fill(.regularMaterial))
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.secondary.opacity(0.25)))
+        .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+        .allowsHitTesting(false)
     }
 }
