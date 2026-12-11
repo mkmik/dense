@@ -13,6 +13,8 @@ struct ProgramStatusTests {
         #expect(try den(#"{"programStatus":[{"state":"working","msg":"x"}]}"#).program == "busy")
         #expect(try den(#"{"programStatus":[{"state":"done"},{"id":"a","state":"blocked","kind":"permission"}]}"#).program == "waiting")
         #expect(try den(#"{"programStatus":[{"state":"idle"},{"id":"a","state":"done"}]}"#).program == "done")
+        // A busy record is still there under a more urgent done one: the Space is at work.
+        #expect(try den(#"{"programStatus":[{"state":"working"},{"id":"a","state":"done"}]}"#).programs == ["busy", "done"])
         // Messages and progress don't change the Den, so views don't redraw for them.
         #expect(try den(#"{"programStatus":[{"state":"working","progress":1}]}"#)
                 == den(#"{"programStatus":[{"state":"working","progress":2}]}"#))
