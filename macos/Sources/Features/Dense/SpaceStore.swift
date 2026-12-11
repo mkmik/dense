@@ -193,11 +193,13 @@ struct Den: DennetObject {
         /// Whether the terminal's title is one a coding agent sets. Kept instead of the title,
         /// which an agent animates while it works, so the Den only changes when this does.
         var agentTitle = false
-        /// What the program says it is doing (OSC 7501, den's `status.programStatus`), as a
-        /// state dot: the most urgent of its records (see `Den.urgent`), nil when it says
-        /// nothing. Kept instead of the records, whose messages and progress change while it
-        /// works, so the Den only changes when the dot does.
-        var program: String?
+        /// What the program says it is doing (OSC 7501, den's `status.programStatus`), as the
+        /// state dots of its records, empty when it says nothing. Kept instead of the records,
+        /// whose messages and progress change while it works, so the Den only changes when
+        /// the dots do.
+        var programs: Set<String> = []
+        /// The most urgent of `programs` (see `Den.urgent`).
+        var program: String? { Den.urgent(Array(programs)) }
 
         enum CodingKeys: CodingKey { case phase, socket, title, programStatus }
 
@@ -207,7 +209,7 @@ struct Den: DennetObject {
             self.phase = phase
             self.socket = socket
             agentTitle = title.map(Den.agentTitle) ?? false
-            program = Den.urgent(programStates.map(Den.dot))
+            programs = Set(programStates.map(Den.dot))
         }
 
         init(from decoder: Decoder) throws {
@@ -594,13 +596,28 @@ final class SpaceStore: ObservableObject {
 
     /// A Space's dot: its own state, or what a program in one of its tabs says (OSC 7501),
     /// whichever needs the user most.
-    func dot(of space: Space) -> String? {
-        let programs = space.shown(Array(surfaces.values)).compactMap { den(of: $0)?.status?.program }
-        return Den.urgent(programs + [space.spec.state].compactMap { $0 })
+    func dot(of space: Space) -> String? { Den.urgent(Array(dots(of: space))) }
+
+    /// Every dot of a Space: its own state and its tabs' programs' records.
+    private func dots(of space: Space) -> Set<String> {
+        space.shown(Array(surfaces.values)).reduce(into: Set(space.spec.state.map { [$0] } ?? [])) {
+            $0.formUnion(den(of: $1)?.status?.programs ?? [])
+        }
     }
 
     /// Whether a Space has something going on: a dot that is not idle.
     func active(_ space: Space) -> Bool { dot(of: space).map { $0 != "idle" } ?? false }
+
+    /// Whether something in a Space is at work: busy, or waiting on the user.
+    func working(_ space: Space) -> Bool { !dots(of: space).isDisjoint(with: ["busy", "waiting"]) }
+
+    /// Whether a Space says what it is doing, its own state other than idle or a program's
+    /// record in one of its tabs: such a record stays after the program is done, until
+    /// den drops it (see den's README).
+    func reporting(_ space: Space) -> Bool {
+        space.spec.state.map { $0 != "idle" } ?? false
+            || space.shown(Array(surfaces.values)).contains { den(of: $0)?.status?.programs.isEmpty == false }
+    }
 
     private struct WatchEvent<Object: Decodable>: Decodable {
         var type: String

@@ -138,13 +138,12 @@ struct SpaceSidebar: View {
         filterFocused = false
     }
 
-    /// The rows of one machine's Spaces, through the filter. Showing only active Spaces
-    /// unfolds the sections, so none hides behind a fold.
-    private func rows(on host: String?) -> [Space.Row] {
-        let activeOnly = tabs.activeOnly
-        let rows = Space.filter(Space.rows(store.spaces(on: host), unfold: activeOnly), activeFilter)
-        guard activeOnly else { return rows }
-        return Space.keeping(rows) { store.active($0.space) }
+    /// The rows of one machine's Spaces, through the filter. With `keep`, only the Spaces it
+    /// says yes to, and the Spaces above them; the sections unfold, so none hides behind a fold.
+    private func rows(on host: String?, keep: ((Space) -> Bool)?) -> [Space.Row] {
+        let rows = Space.filter(Space.rows(store.spaces(on: host), unfold: keep != nil), activeFilter)
+        guard let keep else { return rows }
+        return Space.keeping(rows) { keep($0.space) }
     }
 
     /// Whether some Spaces may be hidden, by the filter or by showing only active Spaces.
@@ -159,28 +158,21 @@ struct SpaceSidebar: View {
                 if let problem = store.problem {
                     Text(problem).font(.caption).foregroundStyle(.secondary)
                 }
-                // nil is this machine.
-                ForEach([nil] + store.hostNames.map(Optional.some), id: \.self) { host in
-                    let rows = self.rows(on: host)
-                    // While filtering, a machine with no match is left out.
-                    if !narrowed || !rows.isEmpty {
-                        HostHeader(name: host ?? "localhost", look: look)
-                        if let host, let problem = store.hostProblems[host] {
-                            Text(problem).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
-                        }
-                        // Lines as if sections' subspaces were at the top level, as they are drawn.
-                        let guides = treeLines ? Space.guides(rows.map {
-                            Space.Row(space: $0.space, depth: indent($0), parent: $0.parent, gathered: $0.gathered, title: $0.title)
-                        }) : [:]
-                        ForEach(rows) { row in
-                            if !noSections && row.depth == 0 && row.id != rows.first?.id {
-                                Rectangle().frame(height: 1).opacity(0.15)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, cell.height / 4)
-                            }
-                            self.row(row, among: rows, guide: guides[row.id])
-                        }
+                if tabs.activeOnly {
+                    // As Rex lists its sessions: those at work, then those whose programs
+                    // still say what they did, which go when den drops their records.
+                    activity("Working") { store.working($0) }
+                    activity("Done") { store.reporting($0) && !store.working($0) }
+                    if !shows(store.reporting) {
+                        Text("No processes are reporting activity")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 40)
                     }
+                } else {
+                    hosts(keep: nil)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -188,6 +180,51 @@ struct SpaceSidebar: View {
             .coordinateSpace(name: "spaces")
             .onPreferenceChange(RowMiddles.self) { middles = $0 }
             .background(NoBounce())
+        }
+    }
+
+    /// One part of the activity view: its name, then the Spaces `keep` says yes to, by
+    /// machine. Left out when there are none.
+    @ViewBuilder private func activity(_ name: String, keep: @escaping (Space) -> Bool) -> some View {
+        if shows(keep) {
+            Text(name)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .padding(.top, 12)
+            self.hosts(keep: keep)
+        }
+    }
+
+    /// Whether some machine has a Space `keep` says yes to, through the filter.
+    private func shows(_ keep: @escaping (Space) -> Bool) -> Bool {
+        ([nil] + store.hostNames.map(Optional.some)).contains { !rows(on: $0, keep: keep).isEmpty }
+    }
+
+    /// Each machine's header and its Spaces' rows. See `rows(on:keep:)`.
+    private func hosts(keep: ((Space) -> Bool)?) -> some View {
+        // nil is this machine.
+        ForEach([nil] + store.hostNames.map(Optional.some), id: \.self) { host in
+            let rows = self.rows(on: host, keep: keep)
+            // While filtering, a machine with no match is left out.
+            if !narrowed || !rows.isEmpty {
+                HostHeader(name: host ?? "localhost", look: look)
+                if let host, let problem = store.hostProblems[host] {
+                    Text(problem).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 8)
+                }
+                // Lines as if sections' subspaces were at the top level, as they are drawn.
+                let guides = treeLines ? Space.guides(rows.map {
+                    Space.Row(space: $0.space, depth: indent($0), parent: $0.parent, gathered: $0.gathered, title: $0.title)
+                }) : [:]
+                ForEach(rows) { row in
+                    if !noSections && row.depth == 0 && row.id != rows.first?.id {
+                        Rectangle().frame(height: 1).opacity(0.15)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, cell.height / 4)
+                    }
+                    self.row(row, among: rows, guide: guides[row.id])
+                }
+            }
         }
     }
 
