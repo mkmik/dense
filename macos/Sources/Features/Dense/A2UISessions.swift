@@ -323,7 +323,22 @@ final class ExtensionSession: ObservableObject {
         host.sizingOptions = [.preferredContentSize]
         sheet.contentViewController = host
         window.beginSheet(sheet)
+        // A SwiftUI .sheet, as the panel's Modal opens, puts the focus in its first field; a
+        // sheet of our own must do it itself, once SwiftUI has drawn the content.
+        DispatchQueue.main.async { [weak sheet] in
+            guard let sheet, let field = sheet.contentView.flatMap(Self.firstField) else { return }
+            sheet.makeFirstResponder(field)
+        }
         return true
+    }
+
+    // ponytail: first by view order, not on screen; use the key view loop if a Modal ever
+    // puts a field before another in its views but below it on screen.
+    /// The first view under `view` that one can type into.
+    private static func firstField(_ view: NSView) -> NSView? {
+        if let field = view as? NSTextField, field.isEditable { return field }
+        if let text = view as? NSTextView, text.isEditable { return text }
+        return view.subviews.lazy.compactMap(firstField).first
     }
 
     /// The Modal whose trigger is the component `trigger`, under `node`.
