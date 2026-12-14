@@ -153,33 +153,38 @@ struct SpaceSidebar: View {
     private var activeFilter: String { filterOff ? "" : filter }
 
     private var spaces: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let problem = store.problem {
-                    Text(problem).font(.caption).foregroundStyle(.secondary)
-                }
-                if tabs.activeOnly {
-                    // As Rex lists its sessions: those at work, then those whose programs
-                    // still say what they did, which go when den drops their records.
-                    activity("Working") { store.working($0) }
-                    activity("Done") { store.reporting($0) && !store.working($0) }
-                    if !shows(store.reporting) {
-                        Text("No processes are reporting activity")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 40)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let problem = store.problem {
+                        Text(problem).font(.caption).foregroundStyle(.secondary)
                     }
-                } else {
-                    hosts(keep: nil)
+                    if tabs.activeOnly {
+                        // As Rex lists its sessions: those at work, then those whose programs
+                        // still say what they did, which go when den drops their records.
+                        activity("Working") { store.working($0) }
+                        activity("Done") { store.reporting($0) && !store.working($0) }
+                        if !shows(store.reporting) {
+                            Text("No processes are reporting activity")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 40)
+                        }
+                    } else {
+                        hosts(keep: nil)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .coordinateSpace(name: "spaces")
+                .onPreferenceChange(RowMiddles.self) { middles = $0 }
+                .background(NoBounce())
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 8)
-            .coordinateSpace(name: "spaces")
-            .onPreferenceChange(RowMiddles.self) { middles = $0 }
-            .background(NoBounce())
+            // When the selection changes (⌘K, a shortcut), bring its row into view. With no
+            // anchor, this scrolls only as far as needed, and not at all when it is already shown.
+            .onChange(of: tabs.selected) { id in if let id { proxy.scrollTo(id) } }
         }
     }
 
@@ -258,6 +263,7 @@ struct SpaceSidebar: View {
                 }
             }
             .contentShape(Rectangle())
+            .id(row.id)
             .background(GeometryReader { g in
                 Color.clear.preference(key: RowMiddles.self, value: [row.id: g.frame(in: .named("spaces")).midY])
             })
