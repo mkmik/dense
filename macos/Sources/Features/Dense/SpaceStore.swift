@@ -382,14 +382,20 @@ extension Space {
     /// The rows a sidebar filter keeps. Words of the query that start with "#" are tags: a
     /// row is kept if it, or a Space above it, has one of those tags exactly, so a tagged
     /// Space brings its subspaces along. Words with "://" are links: a row is kept if one
-    /// of them finds one of its links (see `matchesLink`). The other words, together, must be
-    /// in the title. The Spaces above a kept row stay too, to show where it is.
-    static func filter(_ rows: [Row], _ query: String) -> [Row] {
+    /// of them finds one of its links (see `matchesLink`). Words that name a day ("@today",
+    /// "@yesterday", "@2026-12-11") keep the Spaces visited on one of those days, which
+    /// `visited` gives (see `Visits`), without their subspaces. The other words, together,
+    /// must be in the title. The Spaces above a kept row stay too, to show where it is.
+    static func filter(_ rows: [Row], _ query: String, now: Date = Date(),
+                       visited: (String) -> Set<String> = Visits.shared.visited(on:)) -> [Row] {
         let words = query.split(whereSeparator: \.isWhitespace)
         let tags = Set(words.filter { $0.hasPrefix("#") && $0.count > 1 }.map { String($0.dropFirst()) })
         let links = words.filter { $0.contains("://") }
-        let text = words.filter { !$0.hasPrefix("#") && !$0.contains("://") }.joined(separator: " ")
-        guard !tags.isEmpty || !links.isEmpty || !text.isEmpty else { return rows }
+        let days = words.compactMap { Visits.day(named: $0, now: now) }
+        let visits = days.isEmpty ? nil : Set(days.flatMap(visited))
+        let text = words.filter { !$0.hasPrefix("#") && !$0.contains("://") && Visits.day(named: $0, now: now) == nil }
+            .joined(separator: " ")
+        guard !tags.isEmpty || !links.isEmpty || visits != nil || !text.isEmpty else { return rows }
 
         // Rows come after the row above them, so a parent's answer is known first.
         var tagged: [String: Bool] = [:]
@@ -397,6 +403,7 @@ extension Space {
             tagged[row.id] = !Set(row.space.spec.tags ?? []).isDisjoint(with: tags) || tagged[row.parent] == true
             return (tags.isEmpty || tagged[row.id] == true)
                 && (links.isEmpty || links.contains(where: { link in row.space.links.contains { matchesLink(link, $0) } }))
+                && (visits?.contains(row.space.id) ?? true)
                 && (text.isEmpty || (row.title ?? row.space.spec.title ?? row.space.metadata.name).localizedCaseInsensitiveContains(text))
         }
     }
