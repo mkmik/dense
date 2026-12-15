@@ -1,0 +1,17 @@
+[book]
+title = "dense"
+description = "A macOS terminal whose shells keep running after you close them"
+authors = ["Marko Mikulicic"]
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+site-url = "/dense/"
+git-repository-url = "https://github.com/mkmik/dense"
+edit-url-template = "https://github.com/mkmik/dense/edit/main/docs/{path}"
+default-theme = "light"
+preferred-dark-theme = "navy"
