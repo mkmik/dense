@@ -234,6 +234,8 @@ final class SpaceTabs: ObservableObject {
             if !self.go(to: request) { self.pendingShow = (request, Date() + 10) }
         }
         _ = Self.undoDeletes
+        // Starts counting how long each Space is in front, for the filter's "@today".
+        _ = Visits.shared
         pendingChanges = store.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
             guard let self, let pending = self.pendingShow else { return }
             if Date() > pending.until || self.go(to: pending.request) { self.pendingShow = nil }

@@ -27,6 +27,40 @@ struct SpaceTreeTests {
         #expect(names("  ") == rows.map(\.space.metadata.name))
     }
 
+    @Test func filterByDayKeepsTheSpacesVisitedThatDayAndTheSpacesAbove() {
+        let rows = Space.rows([
+            space("top", order: 1),
+            space("a", parent: "top", order: 1),
+            space("a1", parent: "a"),
+            space("b", parent: "top", order: 2),
+        ])
+        // Before 04:00, so still the 14th.
+        let now = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 3))!
+        let visits = ["2026-12-14": ["default/a"], "2026-12-13": ["default/b"], "2026-12-11": ["default/a1"]]
+        func names(_ query: String) -> [String] {
+            Space.filter(rows, query, now: now) { Set(visits[$0] ?? []) }.map(\.space.metadata.name)
+        }
+        #expect(names("@today") == ["top", "a"])
+        #expect(names("@Yesterday") == ["top", "b"])
+        #expect(names("@2026-12-11") == ["top", "a", "a1"])
+        #expect(names("@today @yesterday") == ["top", "a", "b"])
+        #expect(names("@today b") == [])
+        #expect(names("@2026-12-12") == [])
+        #expect(names("@2026-1-5") == [])
+    }
+
+    @Test func aDayStartsAtFourInTheMorning() {
+        let calendar = Calendar(identifier: .gregorian)
+        func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            calendar.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour, minute: minute))!
+        }
+        #expect(Visits.day(of: at(1, 3, 59)) == "2026-12-31")
+        #expect(Visits.day(of: at(1, 4)) == "2027-01-01")
+        #expect(Visits.day(named: "@yesterday", now: at(1, 4)) == "2026-12-31")
+        #expect(Visits.day(named: "@2026-12-11") == "2026-12-11")
+        #expect(Visits.day(named: "@someone") == nil)
+    }
+
     @Test func keepingKeepsTheChosenRowsAndTheRowsAbove() {
         let spaces = [
             space("top", collapsed: true),

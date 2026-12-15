@@ -15,6 +15,8 @@ import SwiftUI
 struct SpaceSidebar: View {
     @ObservedObject var store: SpaceStore = .shared
     @ObservedObject var tabs: SpaceTabs
+    /// For the filter's "@today": its rows change as Spaces get visited.
+    @ObservedObject var visits: Visits = .shared
 
     /// The fill of the selected row: the terminal's background, so it stands out from the
     /// tinted sidebar.
@@ -60,7 +62,8 @@ struct SpaceSidebar: View {
 
     /// The bottom of the sidebar, laid out like Rex's: a filter icon that never moves. On
     /// hover a light pill shows behind it with the word "Filter"; a click turns the word
-    /// into a field that filters the Spaces by title, or by tag with "#tag", on a darker pill while it has the
+    /// into a field that filters the Spaces by title, by tag with "#tag", or by the day they were
+    /// visited with "@today", "@yesterday" or "@2026-12-11", on a darker pill while it has the
     /// focus. Esc, or leaving the field empty, closes it. With text in the field, a click
     /// on the icon switches the filter off, keeping the text grayed out; a click on the
     /// field (or the icon again) switches it back on.
@@ -139,9 +142,10 @@ struct SpaceSidebar: View {
     }
 
     /// The rows of one machine's Spaces, through the filter. With `keep`, only the Spaces it
-    /// says yes to, and the Spaces above them; the sections unfold, so none hides behind a fold.
+    /// says yes to, and the Spaces above them. While either narrows the rows, the sections
+    /// unfold, so none hides behind a fold.
     private func rows(on host: String?, keep: ((Space) -> Bool)?) -> [Space.Row] {
-        let rows = Space.filter(Space.rows(store.spaces(on: host), unfold: keep != nil), activeFilter)
+        let rows = Space.filter(Space.rows(store.spaces(on: host), unfold: keep != nil || activeFilter.contains { !$0.isWhitespace }), activeFilter)
         guard let keep else { return rows }
         return Space.keeping(rows) { keep($0.space) }
     }
