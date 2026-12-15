@@ -6,3 +6,9 @@
 - [Config](config.md)
 - [Extensions](extensions.md)
 - [Following Ghostty](following-ghostty.md)
+
+---
+
+- [Changelog](changelog.md)
+- [Blog](blog/README.md)
+  - [The @today filter](blog/2026-12-15-today-filter.md)
