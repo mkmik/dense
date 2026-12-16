@@ -2513,6 +2513,27 @@ pub const CAPI = struct {
             return copy;
         }
 
+        /// The CTFontRef a terminal made from this config would use for its
+        /// primary font, at font-size points, for text outside the terminals
+        /// that should look like them. Unlike ghostty_surface_quicklook_font it
+        /// needs no surface, so it is right before any terminal exists. The
+        /// caller releases it. Fonts are looked up afresh on each call.
+        export fn ghostty_config_font(config: *const configpkg.Config) ?*anyopaque {
+            if (comptime font.options.backend != .coretext) return null;
+
+            const alloc = global.alloc();
+            var derived = font.SharedGridSet.DerivedConfig.init(alloc, config) catch return null;
+            defer derived.deinit();
+            var set = font.SharedGridSet.init(alloc) catch return null;
+            defer set.deinit();
+
+            // At the default DPI a pixel is a point, so the face is at font-size points.
+            _, const grid = set.ref(&derived, .{ .points = config.@"font-size" }) catch return null;
+            const face = grid.resolver.collection.getFace(.{}) catch return null;
+            face.font.retain();
+            return face.font;
+        }
+
         /// This returns the selected word for quicklook. This will populate
         /// the buffer with the word under the cursor and the selection
         /// info so that quicklook can be rendered.

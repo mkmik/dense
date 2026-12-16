@@ -41,11 +41,6 @@ final class SpaceTabs: ObservableObject {
     /// Whether the sidebar shows only the Spaces with something going on (View > Show Activity).
     @Published var activeOnly = false
 
-    /// The terminals' font, as Ghostty resolved it from the config, once a terminal has
-    /// been shown. The sidebar uses it.
-    // ponytail: read when a tab is shown, so a font change shows there on the next switch.
-    @Published private(set) var font: NSFont?
-
     private(set) weak var controller: TerminalController?
 
     /// Each tab's terminal tree, by Surface id. dense makes no splits inside a tab, so each
@@ -403,11 +398,6 @@ final class SpaceTabs: ObservableObject {
         } else if let view = trees[surface.id]?.root?.leftmostLeaf() {
             pageAwaitingFocus = nil
             DispatchQueue.main.async { Ghostty.moveFocus(to: view, from: old) }
-            if let surface = view.surface, let raw = ghostty_surface_quicklook_font(surface) {
-                // A copy of the CTFont, which is ours to release.
-                let ctFont = Unmanaged<CTFont>.fromOpaque(raw).takeRetainedValue()
-                if font != ctFont as NSFont { font = ctFont as NSFont }
-            }
         }
     }
 

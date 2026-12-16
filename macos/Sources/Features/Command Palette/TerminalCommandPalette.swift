@@ -191,13 +191,13 @@ struct TerminalCommandPaletteView: View {
     /// Every Space, drawn as in the sidebar, for Open Space.
     private var spaceOptions: [CommandOption] {
         guard let tabs = spaceTabs else { return [] }
-        return tabs.openOptions(look: TerminalLook(config: ghosttyConfig, font: tabs.font))
+        return tabs.openOptions(look: TerminalLook(config: ghosttyConfig))
     }
 
     /// Every Space, to pick the one a new Space goes under.
     private var parentOptions: [CommandOption] {
         guard let tabs = spaceTabs else { return [] }
-        return tabs.parentOptions(look: TerminalLook(config: ghosttyConfig, font: tabs.font))
+        return tabs.parentOptions(look: TerminalLook(config: ghosttyConfig))
     }
 
     /// Commands for jumping to other terminal surfaces.
