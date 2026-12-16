@@ -530,6 +530,12 @@ final class SpaceStore: ObservableObject {
     /// all namespaces), so a watch replaces only its own objects. Main thread only.
     private var owned: [String: Set<String>] = [:]
 
+    /// The watches that have failed and not yet come back, by watch key: since when, and
+    /// why. A failure shows as `problem` (or a Host's) only once it has lasted
+    /// `problemAfter`, so dennet restarting does not flash it. Main thread only.
+    private var failing: [String: (since: Date, message: String)] = [:]
+    private static let problemAfter: TimeInterval = 5
+
     /// The open watch connections by key, and the Hosts being watched. Queue only.
     private var connections: [String: NWConnection] = [:]
     private var watchedHosts: Set<String> = []
@@ -568,6 +574,7 @@ final class SpaceStore: ObservableObject {
             for resource in ["spaces", "surfaces", "dens"] { connections["\(gone)/\(resource)"]?.cancel() }
             DispatchQueue.main.async {
                 for resource in ["spaces", "surfaces", "dens"] {
+                    self.failing["\(gone)/\(resource)"] = nil
                     let ids = self.owned.removeValue(forKey: "\(gone)/\(resource)") ?? []
                     for id in ids {
                         self.spaces[id] = nil
@@ -740,7 +747,14 @@ final class SpaceStore: ObservableObject {
 
         func fail(_ message: String) {
             DispatchQueue.main.async {
-                if let host { self.hostProblems[host] = message } else { self.problem = message }
+                let since = self.failing[key]?.since ?? Date()
+                self.failing[key] = (since, message)
+                // Failing again every 2 s while down, each failure checks once more.
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.problemAfter) {
+                    guard let failure = self.failing[key],
+                          Date().timeIntervalSince(failure.since) >= Self.problemAfter - 0.1 else { return }
+                    if let host { self.hostProblems[host] = failure.message } else { self.problem = failure.message }
+                }
             }
             conn.cancel()
         }
@@ -765,6 +779,7 @@ final class SpaceStore: ObservableObject {
                         if event.type == "BOOKMARK" {
                             initial = nil
                             DispatchQueue.main.async {
+                                self.failing[key] = nil
                                 var all = self[keyPath: list]
                                 for id in self.owned[key] ?? [] { all[id] = nil }
                                 all.merge(objects) { $1 }
