@@ -79,4 +79,37 @@ final class Visits: ObservableObject {
             return word.range(of: #"^@\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil ? String(word.dropFirst()) : nil
         }
     }
+
+    /// The first word of `filter` the calendar changes: a day word, or a lone "@" being typed.
+    static func dayWord(in filter: String, now: Date = Date()) -> Int? {
+        filter.split(separator: " ", omittingEmptySubsequences: false)
+            .firstIndex { $0 == "@" || day(named: $0, now: now) != nil }
+    }
+
+    /// The midnight starting `day` ("2026-12-15"), as the calendar shows it.
+    static func date(of day: String) -> Date? {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar(identifier: .gregorian).date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
+    /// The day the calendar shows for `filter`: the one its first day word names, or today.
+    static func date(in filter: String, now: Date = Date()) -> Date {
+        let words = filter.split(separator: " ", omittingEmptySubsequences: false)
+        let named = dayWord(in: filter, now: now).flatMap { day(named: words[$0], now: now) } ?? day(of: now)
+        return date(of: named) ?? now
+    }
+
+    /// `filter` with its first day word (or lone "@") naming `date`, a day picked on the
+    /// calendar: "@today", "@yesterday" or "@2026-12-11". The day is read from `date` as is,
+    /// without `dayStart`, as the calendar gives its midnight.
+    static func filter(_ filter: String, picking date: Date, now: Date = Date()) -> String {
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        let day = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        let word = day == self.day(of: now) ? "@today" : day == self.day(of: now, offset: -1) ? "@yesterday" : "@" + day
+        var words = filter.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard let i = dayWord(in: filter, now: now) else { return filter.isEmpty ? word : filter + " " + word }
+        words[i] = word
+        return words.joined(separator: " ")
+    }
 }

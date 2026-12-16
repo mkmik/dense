@@ -25,6 +25,10 @@ a branch, watching a test fail. And it shows one repo at a time.
 - **End of day:** `@today` lists what to write in your handoff.
 - **After a break:** `@2026-12-11` shows that one day.
 
+With a day word in the field, a calendar button shows next to it. Pick a day
+and the word changes to it; the arrow keys then step back and forth, one day
+at a time.
+
 Day words mix with the rest of the filter: `@today #review` keeps today's
 Spaces tagged `review`, and `@today docs` keeps today's Spaces with "docs" in
 the title.

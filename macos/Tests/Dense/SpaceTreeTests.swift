@@ -61,6 +61,21 @@ struct SpaceTreeTests {
         #expect(Visits.day(named: "@someone") == nil)
     }
 
+    @Test func theCalendarChangesTheFiltersDay() {
+        let calendar = Calendar(identifier: .gregorian)
+        // 02:00 on the 16th is still the 15th's day.
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 2))!
+        func pick(_ filter: String, _ day: Int) -> String {
+            Visits.filter(filter, picking: calendar.date(from: DateComponents(year: 2026, month: 12, day: day))!, now: now)
+        }
+        #expect(pick("@today #review", 14) == "@yesterday #review")
+        #expect(pick("docs @", 11) == "docs @2026-12-11")
+        #expect(pick("@2026-12-11 @today", 15) == "@today @today")
+        #expect(Visits.date(in: "docs @yesterday", now: now) == calendar.date(from: DateComponents(year: 2026, month: 12, day: 14)))
+        #expect(Visits.date(in: "@", now: now) == calendar.date(from: DateComponents(year: 2026, month: 12, day: 15)))
+        #expect(Visits.dayWord(in: "@someone #tag") == nil)
+    }
+
     @Test func keepingKeepsTheChosenRowsAndTheRowsAbove() {
         let spaces = [
             space("top", collapsed: true),

@@ -4,6 +4,9 @@ What changed, newest first. Each line links to its pull request.
 
 ## Week of 2026-12-14
 
+- With a day word in the sidebar filter, a calendar button picks another
+  day. Its arrow keys step from day to day.
+  ([#101](https://github.com/mkmik/dense/pull/101))
 - `@today` in the sidebar filter shows the Spaces you worked in today.
   `@yesterday` and `@2026-12-11` work too.
   ([#96](https://github.com/mkmik/dense/pull/96),
