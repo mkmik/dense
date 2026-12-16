@@ -40,11 +40,15 @@ struct SpaceSidebar: View {
     @State private var drag: (id: String, dy: CGFloat)?
     /// The middle of each row, to work out where a dragged Space lands.
     @State private var middles: [String: CGFloat] = [:]
-    /// Whether the filter field is open, and the text in it.
-    @State private var filtering = false
-    @State private var filter = ""
+    /// Whether the filter field is open, and the text in it. The text and whether it is
+    /// switched off are kept in the user defaults, as the window's frame is, so the same
+    /// filter is on after a restart.
+    @State private var filtering = !(UserDefaults.standard.string(forKey: SpaceSidebar.filterKey) ?? "").isEmpty
+    @State private var filter = UserDefaults.standard.string(forKey: SpaceSidebar.filterKey) ?? ""
     /// The filter is switched off: its text is kept, grayed out, but filters nothing.
-    @State private var filterOff = false
+    @State private var filterOff = UserDefaults.standard.bool(forKey: SpaceSidebar.filterOffKey)
+    private static let filterKey = "dense.sidebarFilter"
+    private static let filterOffKey = "dense.sidebarFilterOff"
     @State private var filterHover = false
     @FocusState private var filterFocused: Bool
 
@@ -118,6 +122,8 @@ struct SpaceSidebar: View {
             // After the command palette has given the focus back to the terminal.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { filterFocused = true }
         }
+        .onChange(of: filter) { UserDefaults.standard.set($0, forKey: Self.filterKey) }
+        .onChange(of: filterOff) { UserDefaults.standard.set($0, forKey: Self.filterOffKey) }
         .onChange(of: filterFocused) { focused in
             if !focused && filter.isEmpty { closeFilter() }
         }
