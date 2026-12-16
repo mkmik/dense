@@ -50,6 +50,8 @@ struct SpaceSidebar: View {
     private static let filterKey = "dense.sidebarFilter"
     private static let filterOffKey = "dense.sidebarFilterOff"
     @State private var filterHover = false
+    /// Whether the calendar that picks the filter's day is open.
+    @State private var calendar = false
     @FocusState private var filterFocused: Bool
 
     var body: some View {
@@ -70,7 +72,9 @@ struct SpaceSidebar: View {
     /// visited with "@today", "@yesterday" or "@2026-12-11", on a darker pill while it has the
     /// focus. Esc, or leaving the field empty, closes it. With text in the field, a click
     /// on the icon switches the filter off, keeping the text grayed out; a click on the
-    /// field (or the icon again) switches it back on.
+    /// field (or the icon again) switches it back on. While the field has a day word, or a
+    /// lone "@", a calendar button opens a calendar that changes the day; its arrow keys
+    /// step from day to day, and the Spaces follow.
     private var filterBar: some View {
         HStack(spacing: 7) {
             Image(systemName: activeFilter.isEmpty
@@ -95,6 +99,23 @@ struct SpaceSidebar: View {
                     .opacity(filterOff ? 0.4 : 1)
                     // While off, a click goes to the bar, which switches the filter back on.
                     .allowsHitTesting(!filterOff)
+                if !filterOff && Visits.dayWord(in: filter) != nil {
+                    Button { calendar.toggle() } label: {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 14))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Pick a day")
+                    .popover(isPresented: $calendar, arrowEdge: .top) {
+                        DatePicker("", selection: Binding(get: { Visits.date(in: filter) },
+                                                          set: { filter = Visits.filter(filter, picking: $0) }),
+                                   in: ...Visits.date(in: "@today"), displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .labelsHidden()
+                            .padding(8)
+                    }
+                }
                 if !filter.isEmpty {
                     Button(action: closeFilter) {
                         Image(systemName: "xmark.circle.fill")
@@ -145,6 +166,7 @@ struct SpaceSidebar: View {
         filterOff = false
         filtering = false
         filterFocused = false
+        calendar = false
     }
 
     /// The rows of one machine's Spaces, through the filter. With `keep`, only the Spaces it
