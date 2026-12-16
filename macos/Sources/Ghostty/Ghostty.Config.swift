@@ -721,6 +721,14 @@ extension Ghostty {
             return buffer.map { Ghostty.Command(cValue: $0) }
         }
 
+        /// The terminals' font at font-size, as Ghostty resolves it from the config: the
+        /// same before any terminal exists as after. Looked up once, as that finds fonts.
+        lazy var terminalFont: NSFont? = {
+            guard let config = self.config, let raw = ghostty_config_font(config) else { return nil }
+            // A CTFont of ours to release.
+            return Unmanaged<CTFont>.fromOpaque(raw).takeRetainedValue() as NSFont
+        }()
+
         /// dense's sidebar boxes listed with sidebar-box, top to bottom.
         var sidebarBoxes: [SidebarBox] {
             guard let config = self.config else { return [] }

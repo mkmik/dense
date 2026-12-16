@@ -203,7 +203,7 @@ struct SpaceWindowView<Terminal: View>: View {
     }
 
     /// How the terminals draw text.
-    private var terminalLook: TerminalLook { TerminalLook(config: ghostty.config, font: tabs.font) }
+    private var terminalLook: TerminalLook { TerminalLook(config: ghostty.config) }
 
     /// The sidebar's boxes: one for each name a Surface's placement uses, those listed with
     /// sidebar-box first.

@@ -1261,6 +1261,7 @@ GHOSTTY_API void ghostty_surface_free_text(ghostty_surface_t, ghostty_text_s*);
 GHOSTTY_API void ghostty_surface_set_display_id(ghostty_surface_t, uint32_t);
 GHOSTTY_API void* ghostty_surface_quicklook_font(ghostty_surface_t);
 GHOSTTY_API bool ghostty_surface_quicklook_word(ghostty_surface_t, ghostty_text_s*);
+GHOSTTY_API void* ghostty_config_font(ghostty_config_t);
 #endif
 
 GHOSTTY_API ghostty_inspector_t ghostty_surface_inspector(ghostty_surface_t);

@@ -11,9 +11,8 @@ struct TerminalLook: Equatable {
     /// font smoothing, which makes glyphs a little bolder.
     var thicken: Bool
 
-    /// The look from the config. Until a terminal has been shown, `font` is nil and the
-    /// font is the system's monospaced one at the config's font-size.
-    init(config: Ghostty.Config, font: NSFont?) {
+    /// The look from the config.
+    init(config: Ghostty.Config) {
         var size: Float = 13
         var thicken = false
         var ink = ghostty_config_color_s()
@@ -25,7 +24,7 @@ struct TerminalLook: Equatable {
             _ = get("font-thicken", &thicken)
             if !get("foreground", &ink) { ink = .init(r: 0, g: 0, b: 0) }
         }
-        self.font = font ?? .monospacedSystemFont(ofSize: CGFloat(size), weight: .regular)
+        self.font = config.terminalFont ?? .monospacedSystemFont(ofSize: CGFloat(size), weight: .regular)
         self.ink = NSColor(srgbRed: CGFloat(ink.r) / 255, green: CGFloat(ink.g) / 255, blue: CGFloat(ink.b) / 255, alpha: 1)
         self.thicken = thicken
     }
