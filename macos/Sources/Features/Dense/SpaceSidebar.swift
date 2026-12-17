@@ -452,6 +452,14 @@ struct SpaceRow: View {
                 }
             }
                 .frame(width: fold == nil ? 7 : nil, height: fold == nil ? 7 : nil)
+                // Background work is a small blue dot on the state dot's upper right edge.
+                .overlay {
+                    if fold == nil && store.background(space) {
+                        Circle().fill(Self.color("busy"))
+                            .frame(width: 7 * 0.47, height: 7 * 0.47)
+                            .offset(x: 3.5 * 0.92, y: 3.5 * -0.93)
+                    }
+                }
                 .frame(width: cell.width, height: cell.height)
             VStack(alignment: .leading, spacing: 0) {
                 // The title on the left, the badges in a line on the right, truncating the title first.

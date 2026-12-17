@@ -196,28 +196,45 @@ struct Den: DennetObject {
         /// What the program says it is doing (OSC 7501, den's `status.programStatus`), as the
         /// state dots of its records, empty when it says nothing. Kept instead of the records,
         /// whose messages and progress change while it works, so the Den only changes when
-        /// the dots do.
+        /// the dots do. A working record with an id is not here but in `background`.
         var programs: Set<String> = []
         /// The most urgent of `programs` (see `Den.urgent`).
         var program: String? { Den.urgent(Array(programs)) }
+        /// Whether a record with an id is working: a part of the program's work going on
+        /// beside it, such as a Claude Code background task, shown as a small dot.
+        var background = false
 
         enum CodingKeys: CodingKey { case phase, socket, title, programStatus }
 
-        private struct Record: Decodable { var state: String }
+        private struct Record: Decodable {
+            var id: String?
+            var state: String
+            var msg: String?
+        }
 
-        init(phase: String? = nil, socket: String? = nil, title: String? = nil, programStates: [String] = []) {
+        init(phase: String? = nil, socket: String? = nil, title: String? = nil) {
             self.phase = phase
             self.socket = socket
             agentTitle = title.map(Den.agentTitle) ?? false
-            programs = Set(programStates.map(Den.dot))
         }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.init(phase: try c.decodeIfPresent(String.self, forKey: .phase),
                       socket: try c.decodeIfPresent(String.self, forKey: .socket),
-                      title: try c.decodeIfPresent(String.self, forKey: .title),
-                      programStates: (try? c.decodeIfPresent([Record].self, forKey: .programStatus))?.map(\.state) ?? [])
+                      title: try c.decodeIfPresent(String.self, forKey: .title))
+            for r in (try? c.decodeIfPresent([Record].self, forKey: .programStatus)) ?? [] {
+                if r.id != nil && r.state == "working" {
+                    background = true
+                } else if r.id == nil && r.state == "working" && r.msg?.hasSuffix("still running") == true {
+                    // ponytail: Claude Code's wording. Its main record stays working after its
+                    // turn ends while background tasks run, saying "1 shell still running":
+                    // that is the user's turn. Breaks quietly if Claude Code rewords it.
+                    programs.insert("done")
+                } else {
+                    programs.insert(Den.dot(r.state))
+                }
+            }
         }
     }
 
@@ -625,12 +642,20 @@ final class SpaceStore: ObservableObject {
     /// Whether something in a Space is at work: busy, or waiting on the user.
     func working(_ space: Space) -> Bool { !dots(of: space).isDisjoint(with: ["busy", "waiting"]) }
 
+    /// Whether a program in one of a Space's tabs has background work going on (see
+    /// `Den.Status.background`).
+    func background(_ space: Space) -> Bool {
+        space.shown(Array(surfaces.values)).contains { den(of: $0)?.status?.background == true }
+    }
+
     /// Whether a Space says what it is doing, its own state other than idle or a program's
     /// record in one of its tabs: such a record stays after the program is done, until
     /// den drops it (see den's README).
     func reporting(_ space: Space) -> Bool {
         space.spec.state.map { $0 != "idle" } ?? false
-            || space.shown(Array(surfaces.values)).contains { den(of: $0)?.status?.programs.isEmpty == false }
+            || space.shown(Array(surfaces.values)).contains {
+                den(of: $0)?.status.map { !$0.programs.isEmpty || $0.background } ?? false
+            }
     }
 
     private struct WatchEvent<Object: Decodable>: Decodable {
