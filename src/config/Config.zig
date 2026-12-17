@@ -7376,12 +7376,8 @@ pub const Keybinds = struct {
                 .{ .jump_to_prompt = 1 },
             );
 
-            // Mac windowing
-            try self.set.put(
-                alloc,
-                .{ .key = .{ .unicode = 'n' }, .mods = .{ .super = true } },
-                .{ .new_window = {} },
-            );
+            // Mac windowing. dense: no cmd+n for new_window; another window of
+            // the same Spaces is rare, and cmd+n is left free for a new worktree.
             try self.set.put(
                 alloc,
                 .{ .key = .{ .unicode = 'w' }, .mods = .{ .super = true } },
