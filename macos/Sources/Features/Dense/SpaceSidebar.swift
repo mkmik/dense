@@ -283,7 +283,7 @@ struct SpaceSidebar: View {
                         fold: section ? { tabs.toggleCollapsed(row.space) } : nil)
             .padding(.leading, CGFloat(indent * (guide == nil ? 2 : 5)) * cell.width)
             .background(alignment: .leading) {
-                if let guide, indent > 0 { TreeLines(guide: guide, cell: cell) }
+                if let guide, indent > 0 { TreeLines(guide: guide, cell: cell, mid: look.middle) }
             }
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -358,11 +358,12 @@ private struct HostHeader: View {
 private struct TreeLines: View {
     let guide: Space.Guide
     let cell: CGSize
+    /// How far down the row the line into the dot runs: the dot's middle.
+    let mid: CGFloat
 
     var body: some View {
         GeometryReader { g in
             Path { path in
-                let mid = cell.height / 2
                 for (level, through) in guide.through.enumerated() where through {
                     let x = x(level)
                     path.move(to: CGPoint(x: x, y: 0))
@@ -452,6 +453,16 @@ struct SpaceRow: View {
                 }
             }
                 .frame(width: fold == nil ? 7 : nil, height: fold == nil ? 7 : nil)
+                // Background work is a small blue dot on the state dot's upper right edge.
+                .overlay {
+                    if fold == nil && store.background(space) {
+                        Circle().fill(Self.color("busy"))
+                            .frame(width: 7 * 0.47, height: 7 * 0.47)
+                            .offset(x: 3.5 * 0.92, y: 3.5 * -0.93)
+                    }
+                }
+                // Centered on the title's letters (see `TerminalLook.middle`), not on its line.
+                .offset(y: fold == nil ? look.middle - cell.height / 2 : 0)
                 .frame(width: cell.width, height: cell.height)
             VStack(alignment: .leading, spacing: 0) {
                 // The title on the left, the badges in a line on the right, truncating the title first.

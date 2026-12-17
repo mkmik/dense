@@ -34,6 +34,11 @@ struct TerminalLook: Equatable {
         CGSize(width: ("M" as NSString).size(withAttributes: [.font: font]).width,
                height: NSLayoutManager().defaultLineHeight(for: font))
     }
+
+    /// How far down a line of `TerminalText` a dot beside the text looks centered: halfway
+    /// between the middle of lowercase letters and the middle of capitals. Fonts put their
+    /// bullet "•" at the middle of capitals, which looks high beside lowercase names.
+    var middle: CGFloat { font.ascender - (font.xHeight + font.capHeight) / 4 }
 }
 
 /// One line of text drawn as Ghostty draws terminal text: in the terminal's font and
