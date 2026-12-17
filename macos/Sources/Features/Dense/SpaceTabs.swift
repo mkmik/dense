@@ -336,6 +336,13 @@ final class SpaceTabs: ObservableObject {
         show(tabs.first { $0.id == lastTab[space.id] } ?? tabs.first)
     }
 
+    /// Selects a Space showing the tab its dot is about (see `SpaceStore.dotSurface`); when
+    /// none is, as `select` does.
+    func selectDot(_ space: Space) {
+        if let surface = SpaceStore.shared.dotSurface(of: space), show(surfaceID: surface.id) { return }
+        select(space)
+    }
+
     /// Brings a tab of the selected Space to the front; nil shows no tab. A tab in a combo
     /// comes with the other tab, side by side.
     func show(_ surface: Surface?) {
