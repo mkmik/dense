@@ -280,7 +280,8 @@ struct SpaceSidebar: View {
         // With tree lines, a subspace's dot sits 5 columns right of its parent's, after
         // "├─ " under the parent's title; without, 2 columns.
         return SpaceRow(space: row.space, look: look, cell: cell, title: row.title,
-                        fold: section ? { tabs.toggleCollapsed(row.space) } : nil)
+                        fold: section ? { tabs.toggleCollapsed(row.space) } : nil,
+                        tapDot: { tabs.selectDot(row.space) })
             .padding(.leading, CGFloat(indent * (guide == nil ? 2 : 5)) * cell.width)
             .background(alignment: .leading) {
                 if let guide, indent > 0 { TreeLines(guide: guide, cell: cell, mid: look.middle) }
@@ -432,6 +433,8 @@ struct SpaceRow: View {
     /// Set for a section: a chevron in place of the dot, which calls this to fold or
     /// unfold it, and the title in grey.
     var fold: (() -> Void)?
+    /// Called on a click on the dot (not the chevron); the sidebar shows the tab it is about.
+    var tapDot: (() -> Void)? = nil
     @ObservedObject private var store = SpaceStore.shared
 
     var body: some View {
@@ -464,6 +467,11 @@ struct SpaceRow: View {
                 // Centered on the title's letters (see `TerminalLook.middle`), not on its line.
                 .offset(y: fold == nil ? look.middle - cell.height / 2 : 0)
                 .frame(width: cell.width, height: cell.height)
+                .overlay {
+                    if fold == nil, let tapDot {
+                        Color.clear.contentShape(Rectangle()).onTapGesture(perform: tapDot)
+                    }
+                }
             VStack(alignment: .leading, spacing: 0) {
                 // The title on the left, the badges in a line on the right, truncating the title first.
                 HStack(spacing: 4) {

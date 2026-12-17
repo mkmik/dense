@@ -638,6 +638,13 @@ final class SpaceStore: ObservableObject {
         }
     }
 
+    /// The tab whose program set a Space's dot (see `dot(of:)`), the first in tab order when
+    /// several did. nil when the dot is the Space's own state, or nothing says anything.
+    func dotSurface(of space: Space) -> Surface? {
+        guard let dot = dot(of: space) else { return nil }
+        return space.shown(Array(surfaces.values)).first { den(of: $0)?.status?.programs.contains(dot) == true }
+    }
+
     /// Whether a Space has something going on: a dot that is not idle.
     func active(_ space: Space) -> Bool { dot(of: space).map { $0 != "idle" } ?? false }
 
