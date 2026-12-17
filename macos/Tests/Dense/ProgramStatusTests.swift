@@ -26,7 +26,7 @@ struct ProgramStatusTests {
         #expect(turn.programs == ["busy"] && turn.background)
         // After the turn, only the background shell runs: it is the user's turn.
         let after = try den(#"{"programStatus":[{"id":"b1","state":"working"},{"state":"working","msg":"1 shell still running"}]}"#)
-        #expect(after.programs == ["done"] && after.background)
+        #expect(after.programs == ["idle"] && after.background)
         // A record with an id that needs the user still colors the whole dot.
         let blocked = try den(#"{"programStatus":[{"id":"a","state":"blocked"}]}"#)
         #expect(blocked.programs == ["waiting"] && !blocked.background)

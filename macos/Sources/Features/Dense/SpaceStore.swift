@@ -229,8 +229,10 @@ struct Den: DennetObject {
                 } else if r.id == nil && r.state == "working" && r.msg?.hasSuffix("still running") == true {
                     // ponytail: Claude Code's wording. Its main record stays working after its
                     // turn ends while background tasks run, saying "1 shell still running":
-                    // that is the user's turn. Breaks quietly if Claude Code rewords it.
-                    programs.insert("done")
+                    // that is the user's turn. Idle, not done: den clears a done record when the
+                    // user types, but never this working one, so done would stay green until the
+                    // background work ends. Breaks quietly if Claude Code rewords it.
+                    programs.insert("idle")
                 } else {
                     programs.insert(Den.dot(r.state))
                 }
