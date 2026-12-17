@@ -436,6 +436,8 @@ struct SpaceRow: View {
     /// Called on a click on the dot (not the chevron); the sidebar shows the tab it is about.
     var tapDot: (() -> Void)? = nil
     @ObservedObject private var store = SpaceStore.shared
+    /// Whether the pointer is on the dot: redraws the row so its tooltip reads fresh notes.
+    @State private var onDot = false
 
     var body: some View {
         let dot = store.dot(of: space)
@@ -472,6 +474,10 @@ struct SpaceRow: View {
                         Color.clear.contentShape(Rectangle()).onTapGesture(perform: tapDot)
                     }
                 }
+                // What its programs say they are doing, on the dot only, not the title.
+                .contentShape(Rectangle())
+                .onHover { onDot = $0 }
+                .help(onDot && fold == nil ? store.notes(of: space).joined(separator: "\n") : "")
             VStack(alignment: .leading, spacing: 0) {
                 // The title on the left, the badges in a line on the right, truncating the title first.
                 HStack(spacing: 4) {
