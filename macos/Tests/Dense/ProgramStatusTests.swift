@@ -20,6 +20,11 @@ struct ProgramStatusTests {
                 == den(#"{"programStatus":[{"state":"working","progress":2}]}"#))
     }
 
+    @Test func notesSayWhatRecordsSay() throws {
+        let d = try den(#"{"programStatus":[{"state":"working","msg":"Reading"},{"id":"b1","state":"working","title":"sleep","progress":40},{"state":"done"}]}"#)
+        #expect(d.notes == ["Reading", "sleep · 40%"])
+    }
+
     @Test func aWorkingRecordWithAnIdIsBackgroundWork() throws {
         // As Claude Code reports a turn with a background shell: the main record works.
         let turn = try den(#"{"programStatus":[{"state":"working","msg":"Reading"},{"id":"b1","state":"working","title":"sleep"}]}"#)

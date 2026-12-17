@@ -203,6 +203,15 @@ struct Den: DennetObject {
         /// Whether a record with an id is working: a part of the program's work going on
         /// beside it, such as a Claude Code background task, shown as a small dot.
         var background = false
+        /// What the records say, one line per record that says something: its title, message
+        /// and progress. Not part of `==`, so the Den doesn't change when only these do; read
+        /// it from `SpaceStore.notes`, which keeps it current.
+        var notes: [String] = []
+
+        static func == (a: Self, b: Self) -> Bool {
+            a.phase == b.phase && a.socket == b.socket && a.agentTitle == b.agentTitle
+                && a.programs == b.programs && a.background == b.background
+        }
 
         enum CodingKeys: CodingKey { case phase, socket, title, programStatus }
 
@@ -210,6 +219,8 @@ struct Den: DennetObject {
             var id: String?
             var state: String
             var msg: String?
+            var title: String?
+            var progress: Int?
         }
 
         init(phase: String? = nil, socket: String? = nil, title: String? = nil) {
@@ -224,6 +235,9 @@ struct Den: DennetObject {
                       socket: try c.decodeIfPresent(String.self, forKey: .socket),
                       title: try c.decodeIfPresent(String.self, forKey: .title))
             for r in (try? c.decodeIfPresent([Record].self, forKey: .programStatus)) ?? [] {
+                let note = [r.title, r.msg, r.progress.map { "\($0)%" }]
+                    .compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+                if !note.isEmpty { notes.append(note) }
                 if r.id != nil && r.state == "working" {
                     background = true
                 } else if r.id == nil && r.state == "working" && r.msg?.hasSuffix("still running") == true {
@@ -506,6 +520,10 @@ final class SpaceStore: ObservableObject {
     /// Dens by `id`.
     @Published private(set) var dens: [String: Den] = [:]
 
+    /// `Den.Status.notes` by Den `id`, kept current without redrawing anything: read it when
+    /// something else redraws, such as a hover.
+    private(set) var notes: [String: [String]] = [:]
+
     /// Extensions by `id`, this machine's only: a Host's extensions run there, out of reach
     /// (see `A2UIHub`).
     @Published private(set) var extensions: [String: DennetExtension] = [:]
@@ -643,6 +661,13 @@ final class SpaceStore: ObservableObject {
     func dotSurface(of space: Space) -> Surface? {
         guard let dot = dot(of: space) else { return nil }
         return space.shown(Array(surfaces.values)).first { den(of: $0)?.status?.programs.contains(dot) == true }
+    }
+
+    /// What the programs in a Space's tabs say they are doing (see `Den.Status.notes`).
+    func notes(of space: Space) -> [String] {
+        space.shown(Array(surfaces.values)).flatMap { surface in
+            den(of: surface).flatMap { notes[$0.id] ?? $0.status?.notes } ?? []
+        }
     }
 
     /// Whether a Space has something going on: a dot that is not idle.
@@ -817,6 +842,7 @@ final class SpaceStore: ObservableObject {
                                 var all = self[keyPath: list]
                                 for id in self.owned[key] ?? [] { all[id] = nil }
                                 all.merge(objects) { $1 }
+                                for case let den as Den in objects.values { self.notes[den.id] = den.status?.notes }
                                 self.owned[key] = Set(objects.keys)
                                 self[keyPath: list] = all
                                 if let host {
@@ -855,6 +881,7 @@ final class SpaceStore: ObservableObject {
                                 self.showRequests.send(request)
                             }
                             if deleted { self.owned[key]?.remove(object.id) } else { self.owned[key, default: []].insert(object.id) }
+                            if object is Den { self.notes[object.id] = (new as? Den)?.status?.notes }
                             if self[keyPath: list][object.id] != new { self[keyPath: list][object.id] = new }
                         }
                     }
