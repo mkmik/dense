@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/a2ui-project/a2ui",
       "state" : {
-        "revision" : "07735d6a654ae3ba25951a8753ddd57b344b1169",
-        "version" : "0.11.0+swift"
+        "revision" : "f30d0c1bf36cdb69e6ed3ed412c17737b7b8575f",
+        "version" : "0.13.0+swift"
       }
     },
     {
