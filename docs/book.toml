@@ -1,6 +1,6 @@
 [book]
 title = "dense"
-description = "A native Mac terminal whose shells keep running when you close it, on this Mac or on other machines"
+description = "A native Mac terminal you can close without stopping your shells"
 authors = ["Marko Mikulicic"]
 language = "en"
 src = "src"

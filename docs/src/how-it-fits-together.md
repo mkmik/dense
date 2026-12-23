@@ -1,18 +1,17 @@
 # How it fits together
 
-dense is one part of a terminal multiplexer. Like tmux, it keeps shells running
-when you are not connected to them. Unlike tmux, it is not one program but
-three, and each has one job:
+Your shells keep running when no window shows them, as in tmux. Three programs
+work together to do this:
 
-| | job | how many |
+| | what it does | how many |
 |---|---|---|
-| [**den**](https://github.com/mkmik/den) | Keeps one shell running, with its screen and scrollback. | one per shell |
-| [**dennet**](https://github.com/mkmik/dennet) | Keeps the list of Spaces, tabs (its API calls them Surfaces) and dens, and starts the dens. | one per machine |
-| **a front end** | Shows it all to you. [dense](introduction.md) is the one for the Mac. | as many as you like |
+| [**den**](https://github.com/mkmik/den) | Keeps one shell running and remembers what is on its screen. | one per shell |
+| [**dennet**](https://github.com/mkmik/dennet) | Remembers your Spaces and tabs, and starts the dens. | one per machine |
+| **an app** | Shows you the shells and sends them what you type. [dense](introduction.md) is the app for the Mac. | any number |
 
 ```text
  ┌──────────────────────────────┐
- │          front end           │
+ │      an app, like dense      │
  └──────┬────────────────┬──────┘
         │ Spaces, tabs   │ keys, screen
  ┌──────▼──────┐  ┌──────▼──────┐
@@ -20,21 +19,26 @@ three, and each has one job:
  └─────────────┘  └─────────────┘
 ```
 
-## Why three programs
+dennet calls a tab a Surface. You will see that name in its API and in dense's
+[config](config.md).
 
-In tmux, one server holds every shell, so updating it means stopping them all.
-Here nothing holds every shell:
+## Why they are separate
 
-- **Update one part at a time.** You can restart dennet or the front end, and
-  the shells keep running. A den can switch to a new version of itself without
-  stopping its shell.
-- **A crash stays small.** If a den crashes, you lose one shell.
-- **Use only what you need.** den works without the other two. dennet speaks
-  the Kubernetes API, so scripts and `kubectl` can read and change what a front
-  end shows.
+tmux uses one program for all your shells. To update it, you have to stop them
+all. Here each shell has its own den:
+
+- **You can update one part at a time.** Your shells keep running while dense or
+  dennet restarts. You can also update a den without stopping its shell.
+- **A crash stays small.** If a den crashes, you lose only its shell.
+- **You can use the parts alone.** den works without dennet and dense. Scripts
+  can read and change your Spaces and tabs through dennet. It speaks the
+  Kubernetes API, so `kubectl` works too.
 
 ## Other machines
 
-Each machine runs its own dennet and dens. Your dennet reaches the others over
-SSH and copies nothing: a shell, and its entry in the list, stay on the machine
-where the shell runs.
+Each machine has its own dennet and its own dens. Your Mac connects to them over
+SSH. Nothing is copied to your Mac: the shell runs on the other machine, and its
+tab is remembered there. So it keeps running when your Mac is off.
+
+[dennet's README](https://github.com/mkmik/dennet#remote-hosts) shows how to add
+a machine.
