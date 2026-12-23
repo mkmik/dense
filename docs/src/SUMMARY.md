@@ -2,6 +2,7 @@
 
 [Introduction](introduction.md)
 
+- [How it fits together](how-it-fits-together.md)
 - [Build](build.md)
 - [Config](config.md)
 - [Extensions](extensions.md)
