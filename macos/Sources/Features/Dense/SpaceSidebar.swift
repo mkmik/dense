@@ -487,7 +487,7 @@ struct SpaceRow: View {
                     if let badges = space.spec.badges, !badges.isEmpty {
                         ForEach(badges.indices, id: \.self) { i in
                             let color = Self.color(badges[i].tone)
-                            Text(badges[i].text)
+                            Self.badge(badges[i].text)
                                 .foregroundStyle(color)
                                 .fixedSize()
                         }
@@ -501,6 +501,12 @@ struct SpaceRow: View {
             }
             .padding(.leading, cell.width)
         }
+    }
+
+    /// A badge's text; 🔥, which text can only draw in full color, as the flame symbol, in
+    /// the badge's color like the others.
+    private static func badge(_ text: String) -> Text {
+        text == "🔥" ? Text(Image(systemName: "flame")) : Text(text)
     }
 
     /// Colors for both the state dot (idle, busy, waiting, done, error) and badge tones
