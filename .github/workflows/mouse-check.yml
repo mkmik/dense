@@ -1,0 +1,33 @@
+name: mouse-check
+on:
+  push:
+    branches: [mouse-check]
+permissions:
+  contents: read
+jobs:
+  nudge:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.0
+      - name: Build dens and the nudge
+        run: |
+          D=/tmp/n; mkdir -p $D; echo "D=$D" >> "$GITHUB_ENV"
+          mkdir $D/swift; cp macos/Sources/Features/Dense/Presence.swift $D/swift/; echo 'Presence.nudge(tty: CommandLine.arguments[1])' > $D/swift/main.swift
+          swiftc -o $D/nudge $D/swift/*.swift
+          git clone -q https://github.com/mkmik/den $D/src; cd $D/src
+          zig build; cp zig-out/bin/den $D/den-new
+          git checkout -q 5027f29^0 2>/dev/null; git checkout -q 0ef94f7; zig build && cp zig-out/bin/den $D/den-old || { git checkout -q 3b9063c; zig build; cp zig-out/bin/den $D/den-old; }
+          git log -1 --format='den-old: %h %ad %s'
+      - name: Try it
+        run: |
+          cd $D; ssh-keygen -q -t ed25519 -N '' -f host; ssh-keygen -q -t ed25519 -N '' -f key; cp key.pub keys
+          printf 'Port 2222\nListenAddress 127.0.0.1\nHostKey %s/host\nStrictModes no\nUsePAM no\nPidFile %s/pid\nAuthorizedKeysFile %s/keys\n' $D $D $D > sshd_config
+          printf 'Host me\n  HostName 127.0.0.1\n  Port 2222\n  IdentityFile %s/key\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n' $D > ssh_config
+          /usr/sbin/sshd -f $D/sshd_config -E $D/sshd.log; sleep 1
+          python3 "$GITHUB_WORKSPACE/nudge.py" || { tail -5 $D/sshd.log; exit 1; }
