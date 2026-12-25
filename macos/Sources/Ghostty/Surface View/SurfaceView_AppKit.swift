@@ -104,6 +104,9 @@ extension Ghostty {
         /// kept its GPU buffers forever.
         var isWindowVisible = true
 
+        /// dense: notices someone at a terminal that shows a den.
+        var presence: Presence?
+
         /// The configuration derived from the Ghostty config so we don't need to rely on references.
         @Published private(set) var derivedConfig: DerivedConfig
 
@@ -1054,6 +1057,12 @@ extension Ghostty {
         }
 
         override func mouseMoved(with event: NSEvent) {
+            // dense: someone is here, so den's terminal gets this window's size.
+            if presence?.moved(by: hypot(event.deltaX, event.deltaY), at: event.timestamp) == true,
+               let tty = surfaceModel?.ttyName {
+                Presence.nudge(tty: tty)
+            }
+
             let pos = self.convert(event.locationInWindow, from: nil)
             mouseLocationInSurface = pos
 
