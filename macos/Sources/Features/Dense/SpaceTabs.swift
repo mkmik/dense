@@ -1553,6 +1553,7 @@ final class SpaceTabs: ObservableObject {
         config.initialInput = pendingInput.removeValue(forKey: surface.id)
         guard let app = controller.ghostty.app else { preconditionFailure("app must be loaded") }
         let view = Ghostty.SurfaceView(app, baseConfig: config)
+        view.presence = Presence()
         // Ghostty keeps a terminal given a command open after it exits, saying it exited,
         // until a key is pressed. den attach exiting means the den stopped or let go, so the
         // terminal closes at once and the tab shows why. A quick or failed exit (level
