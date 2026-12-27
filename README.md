@@ -24,6 +24,9 @@ dense is only the window. It needs two small programs:
 [How it fits together](docs/src/how-it-fits-together.md)
 explains why they are separate.
 
+On an Android phone, [denoise](https://github.com/mkmik/denoise) shows the same
+Spaces: see which agents need you, and answer them, over SSH.
+
 ## Extensions
 
 Other programs can add their own UI to dense: boxes in the sidebar and

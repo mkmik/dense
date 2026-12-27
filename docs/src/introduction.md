@@ -23,3 +23,6 @@ dense is only the window. It needs two small programs:
 [dennet](https://github.com/mkmik/dennet) remembers your Spaces and tabs.
 [How it fits together](how-it-fits-together.md)
 explains why they are separate.
+
+On an Android phone, [denoise](https://github.com/mkmik/denoise) shows the same
+Spaces: see which agents need you, and answer them, over SSH.

@@ -7,7 +7,7 @@ work together to do this:
 |---|---|---|
 | [**den**](https://github.com/mkmik/den) | Keeps one shell running and remembers what is on its screen. | one per shell |
 | [**dennet**](https://github.com/mkmik/dennet) | Remembers your Spaces and tabs, and starts the dens. | one per machine |
-| **an app** | Shows you the shells and sends them what you type. [dense](introduction.md) is the app for the Mac. | any number |
+| **an app** | Shows you the shells and sends them what you type. [dense](introduction.md) is the app for the Mac. [denoise](https://github.com/mkmik/denoise) is the app for Android. | any number |
 
 ```text
  ┌──────────────────────────────┐
